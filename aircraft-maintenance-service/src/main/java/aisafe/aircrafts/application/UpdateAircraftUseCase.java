@@ -1,5 +1,6 @@
 package aisafe.aircrafts.application;
 
+import aisafe.aircrafts.eventsourcing.AircraftHistory;
 import aisafe.aircrafts.application.dtos.UpdateAircraftRequest;
 import aisafe.aircrafts.application.dtos.AircraftResponse;
 import aisafe.aircrafts.domain.*;
@@ -20,6 +21,7 @@ public class UpdateAircraftUseCase {
     private final AircraftRepository aircraftRepository;
     private final AircraftModelRepository aircraftModelRepository;
     private DomainEventPublisher eventPublisher;
+    private AircraftHistory history;
 
     public UpdateAircraftUseCase(AircraftRepository aircraftRepository, AircraftModelRepository aircraftModelRepository) {
         this.aircraftRepository = aircraftRepository;
@@ -29,6 +31,11 @@ public class UpdateAircraftUseCase {
     @Autowired
     public void setEventPublisher(DomainEventPublisher eventPublisher) {
         this.eventPublisher = eventPublisher;
+    }
+
+    @Autowired
+    public void setHistory(AircraftHistory history) {
+        this.history = history;
     }
 
     public AircraftResponse execute(RegistrationNumber registration, UpdateAircraftRequest request, Long clientVersion) {
@@ -57,6 +64,10 @@ public class UpdateAircraftUseCase {
 
         AircraftStatus previousStatus = aircraft.getStatus();
 
+        if (history != null) {
+            history.startStreamIfMissing(aircraft);
+        }
+
         aircraft.updateDetails(
                 targetModel,
                 request.manufacturingDate(),
@@ -67,6 +78,9 @@ public class UpdateAircraftUseCase {
         );
 
         aircraftRepository.save(aircraft);
+        if (history != null) {
+            history.recordUpdate(aircraft);
+        }
 
         if (eventPublisher != null && previousStatus != targetStatus) {
             AircraftStatusChangedEvent event = new AircraftStatusChangedEvent(
