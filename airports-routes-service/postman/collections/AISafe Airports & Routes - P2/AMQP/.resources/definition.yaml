@@ -1,0 +1,6 @@
+$kind: collection
+description: |-
+  Triggers an airport command that publishes an AirportChangedEvent to RabbitMQ.
+
+  With AMQP_ENABLED=true and a live broker, the event is consumed by AirportReadModelProjectionListener on each instance and the airport_read_model is updated. Without AMQP the write succeeds but the read model stays stale — demonstrating BASE / graceful degradation.
+order: 5000

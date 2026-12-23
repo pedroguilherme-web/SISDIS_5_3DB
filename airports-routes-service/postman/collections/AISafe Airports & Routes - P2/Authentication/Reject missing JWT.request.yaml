@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{base_url_1}}/api/v1/airports/LIS"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('missing JWT is unauthorized', function () {
+        pm.response.to.have.status(401);
+      });
+    language: text/javascript
+order: 2000

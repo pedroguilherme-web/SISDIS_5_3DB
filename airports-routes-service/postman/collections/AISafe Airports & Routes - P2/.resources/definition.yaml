@@ -1,0 +1,11 @@
+$kind: collection
+description: |-
+  P2 test suite for Airports & Routes Service.
+
+  Covers: Authentication, CQRS (write /api/v1 + read /api/v2), P2P forwarding and AMQP resilience.
+
+  Run order: Authentication → CQRS airports → CQRS routes → P2P forwarding → AMQP.
+variables:
+  base_url_1: http://localhost:8092
+  base_url_2: http://localhost:8093
+  jwt_token: ""

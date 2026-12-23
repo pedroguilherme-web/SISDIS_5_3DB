@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{base_url_1}}/api/v1/airports"
+method: POST
+headers:
+  Authorization: Bearer {{jwt_token}}
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "iataCode": "P2T",
+      "name": "P2 Test Airport",
+      "city": "Porto",
+      "country": "Portugal",
+      "region": "Europe",
+      "timezone": "Europe/Lisbon",
+      "latitude": 41.24,
+      "longitude": -8.68,
+      "runways": [{ "name": "17/35", "length": 2800, "orientation": "170/350" }]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('command creates airport', function () {
+        pm.response.to.have.status(201);
+      });
+    language: text/javascript
+order: 1000

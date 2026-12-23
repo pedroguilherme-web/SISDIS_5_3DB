@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{base_url_1}}/api/v1/airports"
+method: POST
+headers:
+  Authorization: Bearer {{jwt_token}}
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "iataCode": "P2U",
+      "name": "P2 Route Destination",
+      "city": "Lisbon",
+      "country": "Portugal",
+      "region": "Europe",
+      "timezone": "Europe/Lisbon",
+      "latitude": 38.77,
+      "longitude": -9.13,
+      "runways": [{ "name": "03/21", "length": 3000, "orientation": "030/210" }]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('destination airport is created', function () {
+        pm.response.to.have.status(201);
+      });
+    language: text/javascript
+order: 2000

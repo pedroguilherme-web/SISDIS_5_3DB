@@ -1,0 +1,7 @@
+$kind: http-request
+url: "{{base_url_1}}/api/v1/routes/P2T/P2U/deactivate"
+method: PATCH
+headers:
+  Authorization: Bearer {{jwt_token}}
+  If-Match: "{{route_version}}"
+order: 4000

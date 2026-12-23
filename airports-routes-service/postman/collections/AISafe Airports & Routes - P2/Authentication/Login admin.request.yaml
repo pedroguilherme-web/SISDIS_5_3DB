@@ -1,0 +1,22 @@
+$kind: http-request
+url: "{{base_url_1}}/api/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "username": "admin",
+      "password": "admin123"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('login returns 200 and JWT', function () {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().token).to.be.a('string').and.not.empty;
+        pm.collectionVariables.set('jwt_token', pm.response.json().token);
+      });
+    language: text/javascript
+order: 1000

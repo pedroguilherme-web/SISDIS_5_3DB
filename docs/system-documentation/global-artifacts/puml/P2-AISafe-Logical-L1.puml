@@ -33,13 +33,10 @@ package "Airports & Routes Service" <<service>> {
   component "Airports instance 2\n:8093\nCommand + Query" as ar2 <<component, microservice>>
   () "Airports REST\n«provided»" as arRest <<interface, provided>>
   () "Airport Events\n«required: publish»" as arEventOut <<interface, required>>
-  () "Aircraft Events\n«required: consume»" as arAircraftIn <<interface, required>>
   ar1 - arRest
   ar2 - arRest
   ar1 .. arEventOut
   ar2 .. arEventOut
-  ar1 .. arAircraftIn
-  ar2 .. arAircraftIn
 }
 
 package "Flight Operations Service" <<service>> {
@@ -71,12 +68,11 @@ fo1 --> foDb1 : JPA write/read models
 fo2 --> foDb2 : JPA write/read models
 
 amEventOut --> rabbit : aisafe.aircraft.events
-amEventIn <-- rabbit : aircraft.mood.changed
+amEventIn <-- rabbit : aircraft projection events
 arEventOut --> rabbit : aisafe.airports.events
-arAircraftIn <-- rabbit : aircraft.mood.changed
 foEventOut --> rabbit : aisafe.flight.events
 foAirportIn <-- rabbit : airports.airport.changed
-foAircraftIn <-- rabbit : aircraft.mood.changed
+foAircraftIn <-- rabbit : aircraft status events
 
 note bottom
   UML2 interfaces are shown as lollipops; «provided» denotes service APIs.

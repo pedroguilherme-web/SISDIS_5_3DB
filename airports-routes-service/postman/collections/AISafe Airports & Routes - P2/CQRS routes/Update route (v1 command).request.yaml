@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{base_url_1}}/api/v1/routes/P2T/P2U"
+method: PUT
+headers:
+  Authorization: Bearer {{jwt_token}}
+  Content-Type: application/json
+  If-Match: "{{route_version}}"
+body:
+  type: text
+  content: '{ "estimatedFlightTime": 50, "minimumRange": 320.0, "minimumCapacity": 160 }'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('route update succeeds and advances version', function () {
+        pm.response.to.have.status(200);
+        pm.collectionVariables.set('route_version', pm.response.json().version);
+      });
+    language: text/javascript
+order: 3000

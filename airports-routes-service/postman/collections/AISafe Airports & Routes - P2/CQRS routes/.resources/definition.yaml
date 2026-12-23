@@ -1,0 +1,3 @@
+$kind: collection
+description: Route commands publish RouteChangedEvent to aisafe.routes.events. Each instance projects events to its own route_read_model through a durable queue. Allow a short delay after commands when AMQP is enabled.
+order: 3000

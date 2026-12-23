@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "71836e6c-bd09-4a2d-b7fd-83d6d470f552",
     "name": "AISafe Airports & Routes - P2",
-    "description": "P2 test suite for Airports & Routes Service.\n\nCovers: Authentication, CQRS (write /api/v1 + read /api/v2), P2P forwarding, AMQP resilience, and the mandatory /api/v2/unicorns CQRS read endpoint. Unicorns reads are empty until events arrive; no local demo seed is used.\n\nRun order: Authentication → CQRS airports → P2P forwarding → AMQP → CQRS Unicorns.",
+    "description": "P2 test suite for Airports & Routes Service.\n\nCovers: Authentication, CQRS (write /api/v1 + read /api/v2), P2P forwarding and AMQP resilience.\n\nRun order: Authentication → CQRS airports → CQRS routes → P2P forwarding → AMQP.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -447,81 +447,6 @@
                 "exec": [
                   "pm.test('status update succeeds even without broker', function () {",
                   "  pm.expect([200, 204]).to.include(pm.response.code);",
-                  "});"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "CQRS Unicorns — /api/v2/unicorns",
-      "description": "Mandatory P2 endpoint: GET /api/v2/unicorns\n\nThis is a pure CQRS query-side endpoint. It reads from the airplane_mood_read_model projection table — a denormalised read model that is NEVER queried from the Aircraft & Maintenance write-model aggregate.\n\nCQRS data flow:\n  1. Aircraft & Maintenance Service publishes AircraftMoodChangedEvent {eventId, correlationId, registration, moodStatus, timestamp} to the RabbitMQ topic exchange aisafe.aircraft.events (routing key aircraft.mood.changed).\n  2. AircraftMoodProjectionListener (this service) consumes the message and upserts the airplane_mood_read_model table. Out-of-order protection: older events (occurredAt <= current updatedAt) are ignored.\n  3. UnicornController serves GET /api/v2/unicorns by reading only from that projection table.\n\nWhen AMQP is disabled or no message has been consumed, the projection is empty.",
-      "item": [
-        {
-          "name": "GET airplane mood statuses — instance 1",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{jwt_token}}"
-              }
-            ],
-            "url": "{{base_url_1}}/api/v2/unicorns",
-            "description": "Reads the airplane_mood_read_model CQRS projection on instance 1 (port 8092). Returns a JSON array with registration, mood and updatedAt for each aircraft in the projection."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('unicorns endpoint returns 200', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('response is a JSON array', function () {",
-                  "  var body = pm.response.json();",
-                  "  pm.expect(body).to.be.an('array');",
-                  "});",
-                  "pm.test('each entry has registration, mood and updatedAt', function () {",
-                  "  var body = pm.response.json();",
-                  "  if (body.length > 0) {",
-                  "    pm.expect(body[0]).to.have.property('registration');",
-                  "    pm.expect(body[0]).to.have.property('mood');",
-                  "    pm.expect(body[0]).to.have.property('updatedAt');",
-                  "  }",
-                  "});"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ]
-        },
-        {
-          "name": "GET airplane mood statuses — instance 2",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{jwt_token}}"
-              }
-            ],
-            "url": "{{base_url_2}}/api/v2/unicorns",
-            "description": "Same query on instance 2 (port 8093). With AMQP enabled both instances receive the same events (via distinct durable queues) so both read models should converge to the same state — eventual consistency."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('unicorns endpoint on instance 2 returns 200', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('instance 2 response is a JSON array', function () {",
-                  "  pm.expect(pm.response.json()).to.be.an('array');",
                   "});"
                 ],
                 "type": "text/javascript"

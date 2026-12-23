@@ -1,0 +1,13 @@
+# Use this workspace to collaborate
+workspace:
+  id: e10f28df-571b-40ad-bf3d-584b6e1850b4
+
+localResources:
+  collections:
+    - ../airports-routes-p2.postman_collection.json
+
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+
+cloudResources:
+  collections:
+    ../postman/collections/AISafe Airports & Routes - P2: 4ddea5f3-42fe-4741-bf8e-faf19ca9483c
