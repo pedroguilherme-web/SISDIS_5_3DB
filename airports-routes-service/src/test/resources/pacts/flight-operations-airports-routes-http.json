@@ -1,0 +1,33 @@
+{
+  "consumer": {"name": "Flight Operations"},
+  "provider": {"name": "airports-routes-http"},
+  "interactions": [
+    {
+      "description": "GET route details",
+      "providerStates": [{"name": "route OPO-LIS exists"}],
+      "request": {
+        "method": "GET",
+        "path": "/api/routes/OPO/LIS",
+        "headers": {"Authorization": "Bearer <JWT>"}
+      },
+      "response": {
+        "status": 200,
+        "headers": {"Content-Type": "application/hal+json"},
+        "body": {
+          "originIataCode": "OPO",
+          "destinationIataCode": "LIS",
+          "minimumCapacity": 100,
+          "minimumRange": 500.0,
+          "status": "ACTIVE"
+        },
+        "matchingRules": {
+          "body": {
+            "$.originIataCode": {"matchers": [{"match": "regex", "regex": "^[A-Z]{3}$"}]},
+            "$.destinationIataCode": {"matchers": [{"match": "regex", "regex": "^[A-Z]{3}$"}]}
+          }
+        }
+      }
+    }
+  ],
+  "metadata": {"pactSpecification": {"version": "3.0.0"}}
+}

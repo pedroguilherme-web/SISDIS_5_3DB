@@ -1,0 +1,48 @@
+{
+  "consumer": {"name": "SFO Orchestrator"},
+  "provider": {"name": "airports-routes-t2"},
+  "messages": [
+    {
+      "description": "T2 success response",
+      "contents": {
+        "messageId": "msg-1",
+        "correlationId": "msg-1",
+        "sagaId": "saga-1",
+        "flightDesignator": "TP1234-20261229",
+        "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "step": "T2",
+        "status": "COMPLETED",
+        "reasonCode": null,
+        "reason": null,
+        "departureDateTime": "2026-12-29T10:15:00Z",
+        "originIataCode": "OPO",
+        "destinationIataCode": "LIS"
+      },
+      "matchingRules": {
+        "body": {
+          "$.sagaId": {"matchers": [{"match": "type"}]},
+          "$.messageId": {"matchers": [{"match": "type"}]},
+          "$.flightDesignator": {"matchers": [{"match": "regex", "regex": "^TP[0-9]{4}-[0-9]{8}$"}]}
+        }
+      }
+    },
+    {
+      "description": "T2 R2 runway rejection",
+      "contents": {
+        "messageId": "msg-2",
+        "correlationId": "msg-2",
+        "sagaId": "saga-2",
+        "flightDesignator": "TP1234-20261229",
+        "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "step": "T2",
+        "status": "REJECTED",
+        "reasonCode": "RUNWAY_TOO_SHORT",
+        "reason": "Required runway length is 3200m; origin longest runway is 3500m and destination longest runway is 2800m",
+        "departureDateTime": "2026-12-29T10:15:00Z",
+        "originIataCode": "OPO",
+        "destinationIataCode": "LIS"
+      }
+    }
+  ],
+  "metadata": {"pactSpecification": {"version": "3.0.0"}}
+}
