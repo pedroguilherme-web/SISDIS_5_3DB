@@ -1,0 +1,64 @@
+openapi: 3.0.3
+info:
+  title: AISafe Airports & Routes API
+  version: 3.0.0
+servers:
+  - url: https://airports-routes.aisafe.internal
+paths:
+  /api/v2/routes:
+    get:
+      summary: Search routes from the CQRS read model
+      security:
+        - oauth2:
+            - routes.read
+      parameters:
+        - name: origin
+          in: query
+          schema:
+            type: string
+            pattern: "^[A-Z0-9]{3}$"
+        - name: destination
+          in: query
+          schema:
+            type: string
+            pattern: "^[A-Z0-9]{3}$"
+      responses:
+        "200":
+          description: Active route search result
+  /api/routes/{origin}/{destination}:
+    get:
+      summary: Get route details
+      parameters:
+        - name: origin
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: destination
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Route details
+  /actuator/health/liveness:
+    get:
+      security: []
+      responses:
+        "200": {description: Process is alive}
+  /actuator/health/readiness:
+    get:
+      security: []
+      responses:
+        "200": {description: Database and RabbitMQ are ready}
+        "503": {description: Dependency is unavailable}
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://identity.example.internal/oauth2/token
+          scopes:
+            routes.read: Read airport and route data

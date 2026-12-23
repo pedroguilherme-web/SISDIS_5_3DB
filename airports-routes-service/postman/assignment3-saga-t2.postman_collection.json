@@ -1,0 +1,46 @@
+{
+  "info": {
+    "name": "AISafe Assignment 3 - SFO T2",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "AMQP T2 success",
+      "request": {
+        "description": "Publish this payload to saga.t2.airports-routes.command",
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "url": "{{rabbitmq_http_api}}/api/exchanges/%2F/aisafe.saga/publish",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"properties\": {\"content_type\": \"application/json\", \"delivery_mode\": 2},\n  \"routing_key\": \"saga.t2.airports-routes.command\",\n  \"payload\": \"{\\\"messageId\\\":\\\"msg-1\\\",\\\"sagaId\\\":\\\"saga-1\\\",\\\"flightDesignator\\\":\\\"TP1234-20261229\\\",\\\"operationId\\\":\\\"TP1234-20261229\\\",\\\"originIataCode\\\":\\\"OPO\\\",\\\"destinationIataCode\\\":\\\"LIS\\\",\\\"aircraftModelName\\\":\\\"A320\\\",\\\"minimumRunwayLengthMeters\\\":2800,\\\"departureDateTime\\\":\\\"2026-12-29T10:15:00Z\\\"}\",\n  \"payload_encoding\": \"string\"\n}"
+        }
+      }
+    },
+    {
+      "name": "AMQP T2 R2 rejection",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "url": "{{rabbitmq_http_api}}/api/exchanges/%2F/aisafe.saga/publish",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"properties\": {\"content_type\": \"application/json\", \"delivery_mode\": 2},\n  \"routing_key\": \"saga.t2.airports-routes.command\",\n  \"payload\": \"{\\\"messageId\\\":\\\"msg-2\\\",\\\"sagaId\\\":\\\"saga-2\\\",\\\"flightDesignator\\\":\\\"TP1234-20261229\\\",\\\"operationId\\\":\\\"TP1234-20261229\\\",\\\"originIataCode\\\":\\\"OPO\\\",\\\"destinationIataCode\\\":\\\"LIS\\\",\\\"aircraftModelName\\\":\\\"A320\\\",\\\"minimumRunwayLengthMeters\\\":3200,\\\"departureDateTime\\\":\\\"2026-12-29T10:15:00Z\\\"}\",\n  \"payload_encoding\": \"string\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Inspect T2 DLQ",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "Authorization", "value": "Bearer {{admin_jwt}}"}],
+        "url": "{{airports_routes_url}}/api/admin/dlq"
+      }
+    }
+  ],
+  "variable": [
+    {"key": "airports_routes_url", "value": "http://localhost:8092"},
+    {"key": "rabbitmq_http_api", "value": "http://localhost:15672"},
+    {"key": "admin_jwt", "value": ""}
+  ]
+}

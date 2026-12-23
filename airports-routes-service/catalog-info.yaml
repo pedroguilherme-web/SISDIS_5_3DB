@@ -1,0 +1,32 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: aisafe-airports-routes
+  description: Airports and routes domain service for AISafe Assignment 3
+  annotations:
+    github.com/project-slug: pedroguilherme-web/SISDIS_5_2DB
+    aisafe.io/sli-slo: airports-routes-slo
+spec:
+  type: service
+  lifecycle: production
+  owner: group:grupo-5
+  system: aisafe-flight-management
+  providesApis:
+    - aisafe-airports-routes-http-v3
+  dependsOn:
+    - resource:aisafe-postgresql
+    - resource:aisafe-rabbitmq
+    - resource:aisafe-otel-collector
+    - component:flight-operations
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: aisafe-airports-routes-http-v3
+spec:
+  type: openapi
+  lifecycle: production
+  owner: group:grupo-5
+  system: aisafe-flight-management
+  definition:
+    $text: ./src/main/resources/openapi.yaml
