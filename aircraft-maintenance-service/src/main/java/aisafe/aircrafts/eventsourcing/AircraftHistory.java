@@ -1,6 +1,8 @@
 package aisafe.aircrafts.eventsourcing;
 
 import aisafe.aircrafts.domain.Aircraft;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -17,6 +19,7 @@ import java.util.UUID;
 public class AircraftHistory {
 
     private static final int SCHEMA_VERSION = 1;
+    private static final Logger log = LoggerFactory.getLogger(AircraftHistory.class);
 
     private final AircraftEventStore eventStore;
 
@@ -70,9 +73,12 @@ public class AircraftHistory {
         StoredAircraftEvent event = eventStore.appendEvent(
                 streamId, eventStore.getCurrentVersion(streamId), eventType, SCHEMA_VERSION,
                 newState, UUID.randomUUID().toString(), currentPrincipal());
+        log.info("Event stored: {} v{} {} status={} by {}", streamId, event.getVersion(), eventType,
+                newState.status(), event.getPrincipal());
 
         if (eventStore.shouldTakeSnapshot(event.getVersion())) {
             eventStore.saveSnapshot(streamId, event.getVersion(), newState, event.getOccurredAt());
+            log.info("Snapshot stored: {} at version {}", streamId, event.getVersion());
         }
     }
 
