@@ -174,7 +174,7 @@ public class AircraftHistory {
         return eventStore.loadStream(registrationNumber).stream()
                 .map(e -> new AircraftEventView(
                         e.getVersion(), e.getEventType(), e.getSchemaVersion(), e.getOccurredAt(),
-                        e.getPrincipal(), e.getCorrelationId(), currentPayload(e)))
+                        e.getPrincipal(), e.getCorrelationId(), eventStore.toMap(currentPayload(e))))
                 .toList();
     }
 

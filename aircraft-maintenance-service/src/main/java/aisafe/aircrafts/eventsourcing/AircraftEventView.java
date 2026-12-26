@@ -1,11 +1,11 @@
 package aisafe.aircrafts.eventsourcing;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import java.time.Instant;
+import java.util.Map;
 
 /**
- * One event of the aircraft stream, as shown in the audit trail.
+ * One event of the aircraft stream, as shown in the audit trail. The payload is a plain map so that any
+ * JSON library of the web layer writes it as the original JSON object.
  */
 public record AircraftEventView(
         long version,
@@ -14,5 +14,5 @@ public record AircraftEventView(
         Instant occurredAt,
         String principal,
         String correlationId,
-        JsonNode payload) {
+        Map<String, Object> payload) {
 }

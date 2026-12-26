@@ -172,6 +172,12 @@ public class AircraftEventStore {
         }
     }
 
+    /** JSON object as a plain map (for the web layer). */
+    @SuppressWarnings("unchecked")
+    public java.util.Map<String, Object> toMap(JsonNode node) {
+        return objectMapper.convertValue(node, java.util.Map.class);
+    }
+
     /** Payload as a JSON tree, for showing it without knowing its Java type. */
     public JsonNode readTree(String json) {
         try {

@@ -134,7 +134,7 @@ class AircraftHistoryTest {
         assertEquals(2, events.size());
         assertEquals(AircraftEventTypes.AIRCRAFT_REGISTERED, events.get(0).eventType());
         assertEquals("system", events.get(1).principal());
-        assertEquals("INACTIVE", events.get(1).payload().get("status").asText());
+        assertEquals("INACTIVE", events.get(1).payload().get("status"));
     }
 
     @Test
