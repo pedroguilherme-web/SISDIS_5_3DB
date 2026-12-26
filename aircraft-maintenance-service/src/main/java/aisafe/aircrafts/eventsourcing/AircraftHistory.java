@@ -102,7 +102,58 @@ public class AircraftHistory {
                 registrationNumber, at, version, state,
                 last != null ? last.getEventType() : null,
                 last != null ? last.getPrincipal() : null,
-                last != null ? last.getOccurredAt() : null));
+                last != null ? last.getOccurredAt() : null,
+                activeReservationsAt(registrationNumber, at)));
+    }
+
+    /** Reservations made and not released until the instant, replayed from the stream. */
+    private List<ReservationEventPayload> activeReservationsAt(String registrationNumber, Instant at) {
+        java.util.Map<String, ReservationEventPayload> active = new java.util.LinkedHashMap<>();
+        for (StoredAircraftEvent event : eventStore.loadStreamUntil(registrationNumber, at)) {
+            if (AircraftEventTypes.AIRCRAFT_RESERVED.equals(event.getEventType())) {
+                ReservationEventPayload r = eventStore.treeToValue(currentPayload(event), ReservationEventPayload.class);
+                active.put(r.reservationId(), r);
+            } else if (AircraftEventTypes.RESERVATION_RELEASED.equals(event.getEventType())) {
+                ReservationEventPayload r = eventStore.treeToValue(currentPayload(event), ReservationEventPayload.class);
+                active.remove(r.reservationId());
+            }
+        }
+        return List.copyOf(active.values());
+    }
+
+    /** AircraftReserved event (T3). Fails with ConcurrencyException if another replica appended first. */
+    public StoredAircraftEvent recordReservation(String registrationNumber, ReservationEventPayload reservation, String principal) {
+        return appendNonStateEvent(registrationNumber, AircraftEventTypes.AIRCRAFT_RESERVED, reservation, principal);
+    }
+
+    /** ReservationReleased event (compensation of T3). */
+    public StoredAircraftEvent recordReservationReleased(String registrationNumber, ReservationEventPayload reservation, String principal) {
+        return appendNonStateEvent(registrationNumber, AircraftEventTypes.RESERVATION_RELEASED, reservation, principal);
+    }
+
+    /** MaintenanceRecorded event, so the stream also shows when maintenance was planned. */
+    public StoredAircraftEvent recordMaintenance(String registrationNumber, Object maintenance) {
+        return appendNonStateEvent(registrationNumber, AircraftEventTypes.MAINTENANCE_RECORDED, maintenance, null);
+    }
+
+    /**
+     * Appends an event that does not change the aircraft details (reservation, maintenance).
+     * The snapshot, when due, keeps the current aircraft state. Without an explicit principal, the one of
+     * the security context is used ("system" when there is none).
+     */
+    private StoredAircraftEvent appendNonStateEvent(String streamId, String eventType, Object payload, String principal) {
+        long expected = eventStore.getCurrentVersion(streamId);
+        String who = principal != null && !principal.isBlank() ? principal : currentPrincipal();
+        StoredAircraftEvent event = eventStore.appendEvent(
+                streamId, expected, eventType, SCHEMA_VERSION, payload, UUID.randomUUID().toString(), who);
+        log.info("Event stored: {} v{} {} by {}", streamId, event.getVersion(), eventType, event.getPrincipal());
+        if (eventStore.shouldTakeSnapshot(event.getVersion())) {
+            rebuild(streamId).ifPresent(state -> {
+                eventStore.saveSnapshot(streamId, event.getVersion(), state, event.getOccurredAt());
+                log.info("Snapshot stored: {} at version {}", streamId, event.getVersion());
+            });
+        }
+        return event;
     }
 
     /** All events of the aircraft stream, oldest first. Used as the audit trail. */
