@@ -1,5 +1,6 @@
 package aisafe.security.application;
 
+import aisafe.shared.application.SuppressArgLogging;
 import aisafe.shared.application.UseCase;
 import aisafe.security.application.dtos.AuthResponse;
 import aisafe.security.application.dtos.RegisterRequest;
@@ -11,6 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * Use case for registering a new user in the system.
  */
 @UseCase
+@SuppressArgLogging
 public class RegisterUserUseCase {
 
     private final UserRepository repository;
