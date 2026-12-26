@@ -1,14 +1,20 @@
 package aisafe.aircrafts.cqrs.projections;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Read model projection entity for fleet status.
@@ -51,6 +57,18 @@ public class AircraftReadModel {
     @Column(name = "last_updated")
     private Instant lastUpdated = Instant.now();
 
+    /** Ids of the maintenance records still pending. The count is its size, so a repeated event changes nothing. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "aircraft_read_model_pending", joinColumns = @JoinColumn(name = "registration_number"))
+    @Column(name = "record_id")
+    private Set<String> pendingMaintenanceIds = new HashSet<>();
+
+    /** Ids of the flights already counted, so the same flight.completed is never added twice. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "aircraft_read_model_flights", joinColumns = @JoinColumn(name = "registration_number"))
+    @Column(name = "flight_id")
+    private Set<String> completedFlightIds = new HashSet<>();
+
     public AircraftReadModel(String registrationNumber, String modelName, String status, Integer seatCapacity, Double range) {
         this.registrationNumber = registrationNumber;
         this.modelName = modelName;
@@ -67,6 +85,30 @@ public class AircraftReadModel {
         this.totalOperationalHours = totalOperationalHours != null ? totalOperationalHours : 0.0;
         this.pendingMaintenanceCount = pendingMaintenanceCount != null ? pendingMaintenanceCount : 0;
         recalculateReadinessStatus();
+    }
+
+    /** Marks a maintenance record as pending. Returns false when it was already pending. */
+    public boolean addPendingMaintenance(String recordId) {
+        boolean added = recordId != null && pendingMaintenanceIds.add(recordId);
+        pendingMaintenanceCount = pendingMaintenanceIds.size();
+        return added;
+    }
+
+    /** Removes a maintenance record from the pending ones (completed, canceled or deleted). */
+    public boolean removePendingMaintenance(String recordId) {
+        boolean removed = recordId != null && pendingMaintenanceIds.remove(recordId);
+        pendingMaintenanceCount = pendingMaintenanceIds.size();
+        return removed;
+    }
+
+    /** Adds the hours of a completed flight once. Returns false when that flight was already counted. */
+    public boolean addFlightHours(String flightId, Double hours) {
+        if (flightId != null && !completedFlightIds.add(flightId)) {
+            return false;
+        }
+        double current = totalOperationalHours != null ? totalOperationalHours : 0.0;
+        totalOperationalHours = current + (hours != null ? hours : 0.0);
+        return true;
     }
 
     public void recalculateReadinessStatus() {

@@ -13,7 +13,9 @@ public record AircraftFleetSummaryResponse(
         Integer pendingMaintenanceCount,
         Double totalOperationalHours,
         String operationalSummary,
-        Instant lastUpdated
+        Instant lastUpdated,
+        Integer seatCapacity,
+        Double range
 ) {
     public static AircraftFleetSummaryResponse fromReadModel(AircraftReadModel model) {
         return new AircraftFleetSummaryResponse(
@@ -24,7 +26,9 @@ public record AircraftFleetSummaryResponse(
                 model.getPendingMaintenanceCount(),
                 model.getTotalOperationalHours(),
                 model.getOperationalSummary(),
-                model.getLastUpdated()
+                model.getLastUpdated(),
+                model.getSeatCapacity(),
+                model.getRange()
         );
     }
 }
