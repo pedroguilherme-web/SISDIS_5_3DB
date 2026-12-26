@@ -2,6 +2,7 @@ package aisafe.aircrafts.eventsourcing;
 
 import aisafe.shared.domain.ConcurrencyException;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -160,6 +161,15 @@ public class AircraftEventStore {
             return objectMapper.readValue(json, targetType);
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Failed to deserialize event store payload to " + targetType.getSimpleName(), ex);
+        }
+    }
+
+    /** Payload as a JSON tree, for showing it without knowing its Java type. */
+    public JsonNode readTree(String json) {
+        try {
+            return objectMapper.readTree(json);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Failed to read event store payload", ex);
         }
     }
 

@@ -12,6 +12,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -73,5 +74,66 @@ class AircraftHistoryTest {
         history.startStreamIfMissing(aircraft);
 
         assertEquals(1L, eventStore.getCurrentVersion("CS-HSC"));
+    }
+
+    private AircraftState stateWith(String registration, String status) {
+        return new AircraftState(registration, "A320", status, "2020-01-01", 150, 5000.0, List.of("WiFi"));
+    }
+
+    @Test
+    @DisplayName("Returns the state at a past instant, with who changed it")
+    void returnsStateAtPastInstant() {
+        Instant t0 = Instant.parse("2026-12-01T08:00:00Z");
+        eventStore.appendEvent("CS-HSD", 0, AircraftEventTypes.AIRCRAFT_REGISTERED, 1,
+                stateWith("CS-HSD", "AVAILABLE"), "c1", "atcc", t0);
+        eventStore.appendEvent("CS-HSD", 1, AircraftEventTypes.AIRCRAFT_UPDATED, 1,
+                stateWith("CS-HSD", "UNDER_MAINTENANCE"), "c2", "technician", t0.plusSeconds(3600));
+
+        AircraftStateAt before = history.stateAt("CS-HSD", t0.plusSeconds(60)).orElseThrow();
+        AircraftStateAt after = history.stateAt("CS-HSD", t0.plusSeconds(7200)).orElseThrow();
+
+        assertEquals("AVAILABLE", before.state().status());
+        assertEquals(1L, before.version());
+        assertEquals("atcc", before.lastPrincipal());
+        assertEquals("UNDER_MAINTENANCE", after.state().status());
+        assertEquals(2L, after.version());
+        assertEquals("technician", after.lastPrincipal());
+        assertTrue(history.stateAt("CS-HSD", t0.minusSeconds(1)).isEmpty());
+    }
+
+    @Test
+    @DisplayName("Uses the snapshot taken before the instant and replays only the events after it")
+    void stateAtUsesSnapshotBeforeInstant() {
+        Instant t0 = Instant.parse("2026-12-02T08:00:00Z");
+        for (int v = 0; v < 12; v++) {
+            String status = v % 2 == 0 ? "AVAILABLE" : "INACTIVE";
+            StoredAircraftEvent event = eventStore.appendEvent("CS-HSE", v,
+                    v == 0 ? AircraftEventTypes.AIRCRAFT_REGISTERED : AircraftEventTypes.AIRCRAFT_UPDATED, 1,
+                    stateWith("CS-HSE", status), "c" + v, "atcc", t0.plusSeconds(60L * v));
+            if (eventStore.shouldTakeSnapshot(event.getVersion())) {
+                eventStore.saveSnapshot("CS-HSE", event.getVersion(), stateWith("CS-HSE", status), event.getOccurredAt());
+            }
+        }
+
+        AircraftStateAt atEvent11 = history.stateAt("CS-HSE", t0.plusSeconds(60L * 10)).orElseThrow();
+
+        assertEquals(11L, atEvent11.version());
+        assertEquals("AVAILABLE", atEvent11.state().status());
+    }
+
+    @Test
+    @DisplayName("Lists every event of the stream as the audit trail")
+    void listsEventsAsAuditTrail() {
+        Aircraft aircraft = aircraft("CS-HSF");
+        history.recordRegistration(aircraft);
+        aircraft.changeStatus(AircraftStatus.INACTIVE);
+        history.recordUpdate(aircraft);
+
+        List<AircraftEventView> events = history.events("CS-HSF");
+
+        assertEquals(2, events.size());
+        assertEquals(AircraftEventTypes.AIRCRAFT_REGISTERED, events.get(0).eventType());
+        assertEquals("system", events.get(1).principal());
+        assertEquals("INACTIVE", events.get(1).payload().get("status").asText());
     }
 }

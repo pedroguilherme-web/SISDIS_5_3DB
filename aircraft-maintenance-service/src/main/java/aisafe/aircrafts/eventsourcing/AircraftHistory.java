@@ -8,6 +8,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -58,6 +60,51 @@ public class AircraftHistory {
             state = apply(state, event);
         }
         return Optional.ofNullable(state);
+    }
+
+    /**
+     * State of the aircraft at a past instant: the last snapshot taken at or before that instant,
+     * plus only the events after the snapshot that happened until that instant.
+     */
+    @Transactional(readOnly = true)
+    public Optional<AircraftStateAt> stateAt(String registrationNumber, Instant at) {
+        Optional<AircraftSnapshotEntity> snapshot = eventStore.loadLatestSnapshotAtOrBefore(registrationNumber, at);
+        AircraftState state = snapshot
+                .map(s -> eventStore.deserialize(s.getStatePayload(), AircraftState.class))
+                .orElse(null);
+        long version = snapshot.map(AircraftSnapshotEntity::getVersion).orElse(0L);
+
+        StoredAircraftEvent last = null;
+        for (StoredAircraftEvent event : eventStore.loadStreamAfterVersionUntil(registrationNumber, version, at)) {
+            state = apply(state, event);
+            version = event.getVersion();
+            last = event;
+        }
+        if (state == null) {
+            return Optional.empty();
+        }
+        if (last == null) {
+            // Only the snapshot applies: the last event is the one the snapshot was taken at.
+            last = eventStore.loadStream(registrationNumber).stream()
+                    .filter(e -> e.getVersion() == snapshot.get().getVersion())
+                    .findFirst()
+                    .orElse(null);
+        }
+        return Optional.of(new AircraftStateAt(
+                registrationNumber, at, version, state,
+                last != null ? last.getEventType() : null,
+                last != null ? last.getPrincipal() : null,
+                last != null ? last.getOccurredAt() : null));
+    }
+
+    /** All events of the aircraft stream, oldest first. Used as the audit trail. */
+    @Transactional(readOnly = true)
+    public List<AircraftEventView> events(String registrationNumber) {
+        return eventStore.loadStream(registrationNumber).stream()
+                .map(e -> new AircraftEventView(
+                        e.getVersion(), e.getEventType(), e.getSchemaVersion(), e.getOccurredAt(),
+                        e.getPrincipal(), e.getCorrelationId(), eventStore.readTree(e.getPayload())))
+                .toList();
     }
 
     private AircraftState apply(AircraftState state, StoredAircraftEvent event) {
