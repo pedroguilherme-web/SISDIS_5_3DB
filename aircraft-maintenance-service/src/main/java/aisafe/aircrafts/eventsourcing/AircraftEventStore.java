@@ -164,6 +164,14 @@ public class AircraftEventStore {
         }
     }
 
+    public <T> T treeToValue(JsonNode node, Class<T> targetType) {
+        try {
+            return objectMapper.treeToValue(node, targetType);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Failed to read event store payload as " + targetType.getSimpleName(), ex);
+        }
+    }
+
     /** Payload as a JSON tree, for showing it without knowing its Java type. */
     public JsonNode readTree(String json) {
         try {

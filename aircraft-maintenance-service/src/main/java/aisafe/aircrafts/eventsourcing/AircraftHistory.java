@@ -2,6 +2,7 @@ package aisafe.aircrafts.eventsourcing;
 
 import aisafe.aircrafts.domain.Aircraft;
 import org.slf4j.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -20,13 +21,20 @@ import java.util.UUID;
 @Transactional
 public class AircraftHistory {
 
-    private static final int SCHEMA_VERSION = 1;
+    private static final int SCHEMA_VERSION = AircraftEventUpcasters.CURRENT_SCHEMA_VERSION;
     private static final Logger log = LoggerFactory.getLogger(AircraftHistory.class);
 
     private final AircraftEventStore eventStore;
+    private final AircraftEventUpcasters upcasters;
+
+    @Autowired
+    public AircraftHistory(AircraftEventStore eventStore, AircraftEventUpcasters upcasters) {
+        this.eventStore = eventStore;
+        this.upcasters = upcasters;
+    }
 
     public AircraftHistory(AircraftEventStore eventStore) {
-        this.eventStore = eventStore;
+        this(eventStore, AircraftEventUpcasters.none());
     }
 
     public void recordRegistration(Aircraft aircraft) {
@@ -103,16 +111,21 @@ public class AircraftHistory {
         return eventStore.loadStream(registrationNumber).stream()
                 .map(e -> new AircraftEventView(
                         e.getVersion(), e.getEventType(), e.getSchemaVersion(), e.getOccurredAt(),
-                        e.getPrincipal(), e.getCorrelationId(), eventStore.readTree(e.getPayload())))
+                        e.getPrincipal(), e.getCorrelationId(), currentPayload(e)))
                 .toList();
     }
 
     private AircraftState apply(AircraftState state, StoredAircraftEvent event) {
         return switch (event.getEventType()) {
             case AircraftEventTypes.AIRCRAFT_REGISTERED, AircraftEventTypes.AIRCRAFT_UPDATED ->
-                    eventStore.deserialize(event.getPayload(), AircraftState.class);
+                    eventStore.treeToValue(currentPayload(event), AircraftState.class);
             default -> state;
         };
+    }
+
+    /** Payload of the event in the current schema version (old versions go through the upcasters). */
+    private com.fasterxml.jackson.databind.JsonNode currentPayload(StoredAircraftEvent event) {
+        return upcasters.upcast(event.getEventType(), event.getSchemaVersion(), eventStore.readTree(event.getPayload()));
     }
 
     private void append(String eventType, AircraftState newState) {

@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @DataJpaTest
 @ActiveProfiles("jpa")
-@Import({AircraftEventStore.class, AircraftHistory.class})
+@Import({AircraftEventStore.class, AircraftEventUpcasters.class, AircraftHistory.class})
 @DisplayName("AircraftHistory Tests")
 class AircraftHistoryTest {
 
@@ -135,5 +135,27 @@ class AircraftHistoryTest {
         assertEquals(AircraftEventTypes.AIRCRAFT_REGISTERED, events.get(0).eventType());
         assertEquals("system", events.get(1).principal());
         assertEquals("INACTIVE", events.get(1).payload().get("status").asText());
+    }
+
+    @Test
+    @DisplayName("Rebuilds the state from an event stored in an old schema version")
+    void rebuildsFromOldSchemaVersion() {
+        EventUpcaster renameRange = new EventUpcaster() {
+            public String eventType() { return AircraftEventTypes.AIRCRAFT_REGISTERED; }
+            public int fromVersion() { return 0; }
+            public com.fasterxml.jackson.databind.JsonNode upcast(com.fasterxml.jackson.databind.JsonNode payload) {
+                com.fasterxml.jackson.databind.node.ObjectNode copy = payload.deepCopy();
+                copy.set("range", copy.remove("maxRangeKm"));
+                return copy;
+            }
+        };
+        AircraftHistory withUpcaster = new AircraftHistory(eventStore, new AircraftEventUpcasters(List.of(renameRange)));
+        String legacyPayload = "{\"registrationNumber\":\"CS-HSG\",\"modelName\":\"A320\",\"status\":\"AVAILABLE\","
+                + "\"manufacturingDate\":\"2020-01-01\",\"seatCapacity\":150,\"maxRangeKm\":4800.0,\"features\":[]}";
+        eventStore.appendEvent("CS-HSG", 0, AircraftEventTypes.AIRCRAFT_REGISTERED, 0, legacyPayload, "c1", "atcc");
+
+        AircraftState state = withUpcaster.rebuild("CS-HSG").orElseThrow();
+
+        assertEquals(4800.0, state.range());
     }
 }
