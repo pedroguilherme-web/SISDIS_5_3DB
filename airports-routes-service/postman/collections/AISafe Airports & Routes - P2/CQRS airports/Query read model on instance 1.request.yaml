@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{base_url_1}}/api/v2/airports?name=P2"
+method: GET
+headers:
+  Authorization: Bearer {{jwt_token}}
+queryParams:
+  name: P2
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('CQRS read model responds', function () {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().content).to.be.an('array');
+      });
+    language: text/javascript
+order: 3000

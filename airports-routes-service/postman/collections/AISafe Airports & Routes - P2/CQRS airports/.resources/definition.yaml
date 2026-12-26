@@ -1,0 +1,9 @@
+$kind: collection
+description: |-
+  Demonstrates the CQRS write/read split for airports.
+
+  Write side: POST/PATCH/PUT under /api/v1/airports — commands that mutate the write-model aggregate and publish AirportChangedEvent to RabbitMQ.
+  Read side: GET /api/v2/airports — queries the airport_read_model projection table, populated asynchronously by AirportReadModelProjectionListener.
+
+  RabbitMQ and AMQP_ENABLED=true are required to observe asynchronous projection updates.
+order: 2000

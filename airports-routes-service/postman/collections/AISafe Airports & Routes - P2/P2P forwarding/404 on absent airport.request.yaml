@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{base_url_1}}/api/v1/airports/ZZZ"
+method: GET
+headers:
+  Authorization: Bearer {{jwt_token}}
+scripts:
+  - type: afterResponse
+    code: pm.test('absent airport returns 404', function () { pm.response.to.have.status(404); });
+    language: text/javascript
+order: 2000

@@ -9,6 +9,7 @@ import aisafe.p2p.PeerNode;
 import aisafe.p2p.PeerTokenService;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import java.net.URI;
 import java.util.UUID;
@@ -16,6 +17,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 @Tag("manual-integration")
+@EnabledIfEnvironmentVariable(named = "P2P_JWT_SECRET", matches = ".+")
 class P2PRealCommunicationTest {
 
     @Test

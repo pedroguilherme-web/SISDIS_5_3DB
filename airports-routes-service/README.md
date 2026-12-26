@@ -1,34 +1,6 @@
 # Airports & Routes Service — P2
 
-## CQRS read models and Unicorns endpoint
-
-`GET /api/v2/unicorns` returns JSON airplane mood statuses from the
-`airplane_mood_read_model` table. This is a query-side projection: callers read
-the projection rather than querying the aircraft service's write model.
-The projection is populated only by the aircraft mood event stream. It remains
-empty until a message is consumed; no local demo entries are inserted. The query endpoint is read-only and protected by the
-service's normal JWT authentication.
-
-With AMQP enabled, the service consumes `aircraft.mood.changed` messages from
-the durable `aisafe.aircraft.events` topic exchange. The JSON event contract is:
-
-```json
-{
-  "eventId": "event-uuid",
-  "correlationId": "correlation-uuid",
-  "registration": "DEMO-001",
-  "moodStatus": "AVAILABLE",
-  "aircraftStatus": "AVAILABLE",
-  "timestamp": "2026-11-03T10:00:00Z"
-}
-```
-
-The consumer updates only the read model and ignores an event older than the
-projection's current `timestamp`, so delayed or repeated deliveries do not
-roll back a newer airplane mood. The aircraft service publishes this contract to the same exchange and routing key.
-
-Import `airports-routes-p2.postman_collection.json` (or `docs/postman/airports-routes-p2.postman_collection.json`) and set
-`jwt_token` to a valid service JWT to exercise the required endpoint.
+## CQRS read models
 
 Routes also expose CQRS endpoints: commands are available under
 `/api/v1/routes`, while `GET /api/v2/routes` queries the separate
@@ -42,8 +14,8 @@ and deleted routes retained as tombstones but excluded from queries.
 ## Two isolated instances
 
 Each profile uses its own in-memory H2 database and distinct durable RabbitMQ
-queues. Distinct queues ensure both instances receive the same published mood
-events rather than competing for messages on one shared queue:
+queues. Distinct queues ensure both instances receive the same published
+airport and route events rather than competing for messages on one shared queue:
 
 Run these commands from the repository root with Java 21 installed, in separate
 terminals:
@@ -65,6 +37,19 @@ instance 2 listens on `8093` with database `airports_routes_db_2`. Configure
 `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USERNAME`, and
 `RABBITMQ_PASSWORD` for the broker. Messaging is disabled by default so the
 service remains runnable in a local environment without RabbitMQ.
+
+For a local H2 Console on instance 1, start it with the `h2-console` profile:
+
+```bash
+JWT_SECRET='<base64-key-with-at-least-32-bytes>' \
+P2P_JWT_SECRET='<a-different-base64-key-with-at-least-32-bytes>' \
+bash ./mvnw -pl airports-routes-service spring-boot:run \
+  -Dspring-boot.run.profiles=jpa,instance1,h2-console
+```
+
+Open `http://localhost:8092/h2-console` and connect with JDBC URL
+`jdbc:h2:mem:airports_routes_db_1`, username `admin`, and password `admin`.
+This profile binds the server to `127.0.0.1`; do not enable it for deployment.
 
 ## P2 final run instructions
 
@@ -97,7 +82,6 @@ network failure.
 | Swagger | http://localhost:8092/swagger-ui/index.html | http://localhost:8093/swagger-ui/index.html |
 | H2 | `airports_routes_db_1` | `airports_routes_db_2` |
 | Airport queue | `aisafe.airports.instance1.airport-read` | `aisafe.airports.instance2.airport-read` |
-| Aircraft mood queue | `aisafe.airports-routes.instance1.aircraft-mood` | `aisafe.airports-routes.instance2.aircraft-mood` |
 | Route queue | `aisafe.airports.instance1.routes-read` | `aisafe.airports.instance2.routes-read` |
 
 The command API remains available at both `/api/airports` and
@@ -108,7 +92,6 @@ before the write and query requests. The collection includes tests for:
 - CQRS airport write (`/api/v1/airports`) & read model query (`/api/v2/airports`)
 - P2P forwarding & cluster 404 loop prevention
 - AMQP status update event publication
-- CQRS query-side `/api/v2/unicorns` mood projection verification
 - P2P local hit, remote hit, forwarded-loop prevention and global 404
 - Event projection persistence, replay idempotence, stale-event rejection and delete tombstones
 

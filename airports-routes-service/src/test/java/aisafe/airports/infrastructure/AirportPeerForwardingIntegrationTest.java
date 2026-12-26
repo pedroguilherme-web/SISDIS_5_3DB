@@ -3,9 +3,13 @@ package aisafe.airports.infrastructure;
 import aisafe.airports.domain.Airport;
 import aisafe.airports.domain.AirportRepository;
 import aisafe.airports.domain.Runway;
+import aisafe.airports.application.ViewAirportDetailsUseCase;
+import aisafe.airports.application.dtos.AirportResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -21,12 +25,19 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import aisafe.airports.domain.AirportNotFoundException;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "aisafe.messaging.enabled=false")
+@SpringBootTest(properties = {
+        "aisafe.messaging.enabled=false",
+        "spring.datasource.url=jdbc:h2:mem:airportpeer;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+        "spring.jpa.hibernate.ddl-auto=create-drop"
+})
 @AutoConfigureMockMvc(addFilters = false)
 @ActiveProfiles("jpa")
 class AirportPeerForwardingIntegrationTest {
@@ -38,8 +49,8 @@ class AirportPeerForwardingIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @Autowired
-    private AirportRepository airportRepository;
+    @MockitoBean
+    private ViewAirportDetailsUseCase viewAirportDetailsUseCase;
 
     @DynamicPropertySource
     static void peerUrl(DynamicPropertyRegistry registry) {
@@ -54,16 +65,8 @@ class AirportPeerForwardingIntegrationTest {
 
     @Test
     void localHitDoesNotCallPeer() throws Exception {
-        airportRepository.save(new Airport(
-                "LCL",
-                "Local Airport",
-                "Local City",
-                "Portugal",
-                "Europe",
-                "Europe/Lisbon",
-                41.0,
-                -8.0,
-                List.of(new Runway("01/19", 2500, "010/190"))));
+        org.mockito.Mockito.when(viewAirportDetailsUseCase.execute("LCL"))
+                .thenReturn(mockAirportResponse("LCL"));
         int requestsBefore = PEER_REQUESTS.get();
 
         mockMvc.perform(get("/api/v1/airports/LCL"))
@@ -72,8 +75,18 @@ class AirportPeerForwardingIntegrationTest {
         assertEquals(requestsBefore, PEER_REQUESTS.get());
     }
 
+    private AirportResponse mockAirportResponse(String iataCode) {
+        Airport airport = new Airport(
+                iataCode, "Local Airport", "Local City", "Portugal", "Europe",
+                "Europe/Lisbon", 41.0, -8.0,
+                List.of(new Runway("01/19", 2500, "010/190")));
+        return AirportResponse.from(airport, 0L);
+    }
+
     @Test
     void localMissReturnsRemotePeerResultWithLoopPreventionHeader() throws Exception {
+        when(viewAirportDetailsUseCase.execute("REM"))
+                .thenThrow(new AirportNotFoundException("REM"));
         mockMvc.perform(get("/api/v1/airports/REM"))
                 .andExpect(status().isOk());
 
@@ -82,6 +95,8 @@ class AirportPeerForwardingIntegrationTest {
 
     @Test
     void forwardedMissDoesNotQueryPeerAgain() throws Exception {
+        when(viewAirportDetailsUseCase.execute("LOP"))
+                .thenThrow(new AirportNotFoundException("LOP"));
         int requestsBefore = PEER_REQUESTS.get();
 
         mockMvc.perform(get("/api/v1/airports/LOP")
@@ -93,6 +108,8 @@ class AirportPeerForwardingIntegrationTest {
 
     @Test
     void returnsGlobalNotFoundWhenEveryPeerMisses() throws Exception {
+        when(viewAirportDetailsUseCase.execute("MIS"))
+                .thenThrow(new AirportNotFoundException("MIS"));
         int requestsBefore = PEER_REQUESTS.get();
 
         mockMvc.perform(get("/api/v1/airports/MIS"))

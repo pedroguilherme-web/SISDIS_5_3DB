@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{base_url_1}}/api/v1/routes/P2T/P2U"
+method: DELETE
+headers:
+  Authorization: Bearer {{jwt_token}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('route deletion succeeds', function () {
+        pm.expect([200, 204]).to.include(pm.response.code);
+      });
+    language: text/javascript
+order: 5000

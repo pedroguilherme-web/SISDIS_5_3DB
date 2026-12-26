@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{base_url_2}}/api/v2/airports?name=P2"
+method: GET
+headers:
+  Authorization: Bearer {{jwt_token}}
+queryParams:
+  name: P2
+order: 4000

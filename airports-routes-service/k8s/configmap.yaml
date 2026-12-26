@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: airports-routes-config
+data:
+  SERVER_PORT: "8092"
+  SPRING_PROFILES_ACTIVE: "k8s,jpa"
+  AMQP_ENABLED: "true"
+  RABBITMQ_HOST: "rabbitmq"
+  RABBITMQ_PORT: "5672"
+  # For TLS, enable the TLS profile, mount certificates and set RABBITMQ_PORT to "5671".
+  OAUTH2_ENABLED: "true"
+  JWT_ISSUER_URI: "https://identity.example.internal"
+  JWT_AUDIENCE: "aisafe-airports-routes"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+  AISAFE_FAULT_LATENCY_MS: "0"
+  DEPARTURE_SLOT_HOURLY_CAPACITY: "10"
