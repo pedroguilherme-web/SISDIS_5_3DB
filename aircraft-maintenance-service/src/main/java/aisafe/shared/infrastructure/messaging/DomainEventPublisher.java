@@ -34,6 +34,9 @@ public class DomainEventPublisher {
     private final AircraftProjectionListener projection;
     private final ObjectMapper objectMapper = RabbitMQConfig.eventObjectMapper();
 
+    @Value("${aisafe.messaging.instance-id:aircraft-maintenance}")
+    private String instanceId = "aircraft-maintenance";
+
     @Value("${aisafe.rabbitmq.exchange:" + RabbitMQConfig.EXCHANGE_NAME + "}")
     private String exchangeName = RabbitMQConfig.EXCHANGE_NAME;
 
@@ -55,7 +58,7 @@ public class DomainEventPublisher {
     private void store(String exchange, String routingKey, DomainEvent event) {
         try {
             String payload = objectMapper.writeValueAsString(event);
-            outbox.save(new OutboxMessage(event.getEventId(), exchange, routingKey, event.getClass().getName(), payload));
+            outbox.save(new OutboxMessage(event.getEventId(), exchange, routingKey, event.getClass().getName(), payload, instanceId));
             log.info("Event {} [{}] saved in the outbox with routing key '{}'",
                     event.getEventType(), event.getEventId(), routingKey);
         } catch (JsonProcessingException e) {

@@ -60,7 +60,7 @@ public class OutboxRelay {
             int published = 0;
             List<OutboxMessage> pending;
             do {
-                pending = transactions.execute(status -> outbox.findTop100ByPublishedAtIsNullOrderBySequenceNumberAsc());
+                pending = transactions.execute(status -> outbox.findTop100BySourceInstanceAndPublishedAtIsNullOrderBySequenceNumberAsc(instanceId));
                 if (pending == null) {
                     return published;
                 }

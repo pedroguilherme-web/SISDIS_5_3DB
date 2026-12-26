@@ -11,7 +11,6 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -53,9 +52,34 @@ public class Bootstrap implements ApplicationRunner {
         this.passwordEncoder = passwordEncoder;
     }
 
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setTransactionManager(org.springframework.transaction.PlatformTransactionManager transactionManager) {
+        this.transactionManager = transactionManager;
+    }
+
+    /**
+     * Seeds the database once. With a database shared by the replicas (Assignment 3), two replicas that start
+     * at the same time may both try to seed: the second one fails on a unique key and just keeps the data
+     * seeded by the first.
+     */
     @Override
-    @Transactional
     public void run(ApplicationArguments args) {
+        if (transactionManager == null) {
+            seed();
+            return;
+        }
+        try {
+            new org.springframework.transaction.support.TransactionTemplate(transactionManager)
+                    .executeWithoutResult(status -> seed());
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            org.slf4j.LoggerFactory.getLogger(Bootstrap.class)
+                    .info("Seed data already created by another replica: {}", ex.getMostSpecificCause().getMessage());
+        }
+    }
+
+    private void seed() {
         // Bootstrap security users
         if (userRepository.count() == 0) {
             userRepository.save(new User("admin", passwordEncoder.encode("admin123"), Role.ADMIN));

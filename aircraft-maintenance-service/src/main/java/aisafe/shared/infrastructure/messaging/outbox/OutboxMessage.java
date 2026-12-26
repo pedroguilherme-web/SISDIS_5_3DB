@@ -42,6 +42,10 @@ public class OutboxMessage {
     @Column(nullable = false)
     private Instant createdAt;
 
+    /** Replica that wrote the row. With a database shared by the replicas, each relay sends only its own rows. */
+    @Column(length = 64)
+    private String sourceInstance;
+
     private Instant publishedAt;
 
     private int attempts;
@@ -53,6 +57,12 @@ public class OutboxMessage {
     }
 
     public OutboxMessage(String messageId, String exchangeName, String routingKey, String messageType, String payload) {
+        this(messageId, exchangeName, routingKey, messageType, payload, null);
+    }
+
+    public OutboxMessage(String messageId, String exchangeName, String routingKey, String messageType, String payload,
+                         String sourceInstance) {
+        this.sourceInstance = sourceInstance;
         this.messageId = messageId;
         this.exchangeName = exchangeName;
         this.routingKey = routingKey;
@@ -106,6 +116,10 @@ public class OutboxMessage {
 
     public int getAttempts() {
         return attempts;
+    }
+
+    public String getSourceInstance() {
+        return sourceInstance;
     }
 
     public String getLastError() {

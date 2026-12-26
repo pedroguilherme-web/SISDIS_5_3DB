@@ -33,3 +33,8 @@ build/
 
 gha-creds-*.json
 SISDIS/
+
+### Assignment 3 shared H2 database files ###
+data/
+**/data/*.mv.db
+**/data/*.trace.db

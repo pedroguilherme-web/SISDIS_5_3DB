@@ -14,6 +14,8 @@ public interface OutboxMessageRepository extends JpaRepository<OutboxMessage, Lo
 
     List<OutboxMessage> findTop100ByPublishedAtIsNullOrderBySequenceNumberAsc();
 
+    List<OutboxMessage> findTop100BySourceInstanceAndPublishedAtIsNullOrderBySequenceNumberAsc(String sourceInstance);
+
     long countByPublishedAtIsNull();
 
     @Modifying
