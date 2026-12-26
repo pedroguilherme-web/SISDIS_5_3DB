@@ -131,10 +131,12 @@ The CQRS read endpoint returns the operational readiness status of airplanes in 
 | **Read Model Entity** | `aircrafts/cqrs/projections/AircraftReadModel.java` | Denormalized entity with readiness evaluation |
 | **Read Model DTO** | `aircrafts/cqrs/projections/AircraftFleetSummaryResponse.java` | Immutable DTO defining query JSON response |
 | **REST Controller** | `aircrafts/infrastructure/FleetReadModelController.java` | Exposes `GET /api/v2/fleet` and Swagger documentation |
-| **Projection Listener** | `aircrafts/cqrs/projections/AircraftProjectionListener.java` | Dual Spring/AMQP subscriber for eventual consistency |
+| **Projection Listener** | `aircrafts/cqrs/projections/AircraftProjectionListener.java` | Applies events to the read model; idempotent; reads this instance's own queue |
+| **Read Model Rebuild** | `aircrafts/cqrs/projections/ReadModelRebuilder.java` | Fills the read model from the local database at startup |
 | **Read Repository** | `aircrafts/cqrs/projections/AircraftReadModelRepository.java` | Spring Data JPA repository for $O(1)$ lookups |
-| **Event Publisher** | `shared/infrastructure/messaging/DomainEventPublisher.java` | Dual-dispatch publisher (Spring ApplicationEvent + AMQP) |
-| **AMQP Topology** | `shared/infrastructure/messaging/RabbitMQConfig.java` | Topic exchange, durable queues, bindings, JSON converter |
+| **Event Publisher** | `shared/infrastructure/messaging/DomainEventPublisher.java` | Saves the event in the outbox (same transaction) and applies it locally after the commit |
+| **Transactional Outbox** | `shared/infrastructure/messaging/outbox/` | `OutboxMessage` table and `OutboxRelay`, which sends pending events to RabbitMQ |
+| **AMQP Topology** | `shared/infrastructure/messaging/RabbitMQConfig.java` | Topic exchange, one projections queue per instance, dead letter queue |
 
 ---
 
@@ -160,14 +162,34 @@ The Postman collection is organized to validate the full CQRS lifecycle:
   6. `6. Multi-Instance Query: GET /api/v2/fleet/CS-TKA on Instance 3 (:8083)` — Asserts third replica integration and synchronization.
   7. `7. Query: Non-Existent Aircraft Returns 404` — Asserts 404 Not Found handling.
 
+- **Folder `7. Maintenance & CQRS (Assignment 2)`:** creates, starts, completes, cancels and deletes maintenance records on instance 1 and checks the pending count on instances 2 and 3; checks the 412 of a stale `If-Match`.
+
 ---
 
 ## 6. Oral Defense Defense Prep (Q&A)
 
 ### Q1: Como é que garantem que a réplica 2 tem os dados atualizados se a escrita foi feita na réplica 1?
-> Através do **RabbitMQ**. Quando a réplica 1 processa uma alteração, o `DomainEventPublisher` envia um evento para a Topic Exchange `aisafe.exchange`. O RabbitMQ encaminha esse evento para a fila de projeções durável, que é consumida pelo `AircraftProjectionListener` de todas as réplicas ativas, garantindo **Consistência Eventual (BASE)** em milissegundos.
+> Através do **RabbitMQ**, em publicação/subscrição. A réplica 1 grava a alteração e o evento na tabela `outbox_message`, na mesma transação. Depois do commit aplica o evento ao seu próprio modelo de leitura e o `OutboxRelay` envia-o para a Topic Exchange `aisafe.exchange`. Cada réplica tem a **sua própria fila** (`aisafe.aircraft.aircraft-<porta>.projections`) ligada às mesmas routing keys, por isso todas recebem uma cópia. A réplica que escreveu ignora a sua cópia (cabeçalho `sourceInstance`). Resultado: **Consistência Eventual (BASE)**.
+>
+> Numa fila partilhada isto não funcionava: cada mensagem iria para **um só** consumidor (consumidores concorrentes) e as réplicas repartiriam os eventos.
 
 ### Q2: Onde se enquadra o endpoint `/api/v2/fleet` na arquitetura?
 > O endpoint `/api/v2/fleet` é o exemplo perfeito de uma **Read Model Projection** do CQRS.
 > Na camada de domínio de escrita, a entidade `Aircraft` foca-se na consistência transacional (ACID) e controlo de versão (`@Version`).
 > O endpoint `/api/v2/fleet` consulta a tabela desnormalizada `aircraft_read_model`, permitindo leituras ultrarrápidas em $O(1)$ sem joins nem bloqueios sobre as tabelas de escrita.
+
+### Q3: O que é o Outbox e porquê?
+> Sem Outbox, gravar na base e publicar no broker são dois passos separados: se o RabbitMQ estiver em baixo depois do commit, o evento perde-se. Com o Outbox o evento é gravado na mesma transação que a alteração; o `OutboxRelay` envia-o a cada 2 s e logo após o commit, por ordem. Se o broker cair, os eventos ficam na tabela e saem quando ele voltar (testado: parar o RabbitMQ, alterar na réplica 1, voltar a ligar, as réplicas 2 e 3 ficam iguais).
+
+### Q4: E se a mesma mensagem chegar duas vezes?
+> O RabbitMQ garante entrega *at-least-once*, por isso pode haver duplicados. A projeção é **idempotente**: as manutenções pendentes são guardadas como um conjunto de ids de registo e os voos concluídos por id de voo, logo repetir a mensagem não conta duas vezes. Mensagens inválidas vão, após 3 tentativas, para a fila `aisafe.aircraft.projections.dlq`.
+
+### Q5: Que eventos publica o serviço e quem os consome?
+| Routing key | Quando | Quem consome |
+|---|---|---|
+| `aircraft.registered` | Avião criado | Réplicas (projeção), Flight Operations (catálogo) |
+| `aircraft.updated` | Avião editado (snapshot completo) | Réplicas |
+| `aircraft.status.changed` | Estado muda | Réplicas, Flight Operations |
+| `aircraft.removed` | Avião apagado | Réplicas |
+| `maintenance.scheduled` / `.completed` / `.canceled` | Registo criado / concluído / cancelado ou apagado | Réplicas |
+| `flight.completed` (publicado pelo Flight Operations) | Voo concluído | Réplicas (horas de voo) |
