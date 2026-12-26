@@ -176,6 +176,12 @@ public class SagaT3Service {
         if (aircraft.isEmpty()) {
             return reject(c, traceId, "AIRCRAFT_NOT_FOUND", "Aircraft " + registration.getNumber() + " does not exist");
         }
+        // Version check (countermeasure): read the stream version BEFORE checking the rules. The reservation is
+        // appended with this expected version, so if another replica reserved this aircraft in the meantime the
+        // append fails, the transaction rolls back and the retried message sees the other reservation.
+        history.startStreamIfMissing(aircraft.get());
+        long expectedVersion = history.currentVersion(registration.getNumber());
+
         if (aircraft.get().getStatus() != AircraftStatus.AVAILABLE) {
             return reject(c, traceId, "AIRCRAFT_NOT_AVAILABLE",
                     "Aircraft " + registration.getNumber() + " is " + aircraft.get().getStatus());
@@ -199,10 +205,8 @@ public class SagaT3Service {
         AircraftReservationJpaEntity reservation = new AircraftReservationJpaEntity(UUID.randomUUID().toString(),
                 c.sagaId(), c.flightDesignator(), registration.getNumber(), departure, arrival);
         reservationRepository.save(reservation);
-        history.startStreamIfMissing(aircraft.get());
-        // Version check: fails with ConcurrencyException if another replica appended to this stream meanwhile.
         history.recordReservation(registration.getNumber(), payload(reservation, null),
-                isBlank(c.requestedBy()) ? "saga:" + c.sagaId() : c.requestedBy());
+                isBlank(c.requestedBy()) ? "saga:" + c.sagaId() : c.requestedBy(), expectedVersion);
 
         return reply(c.messageId(), c.sagaId(), c.flightDesignator(), traceId, COMPLETED, null, "Aircraft reserved",
                 registration.getNumber(), reservation.getReservationId(), departure, arrival);

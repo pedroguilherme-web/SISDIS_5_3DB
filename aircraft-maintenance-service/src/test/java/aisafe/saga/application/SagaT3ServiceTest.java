@@ -209,4 +209,17 @@ class SagaT3ServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.process(
                 new T3Command("m1", "saga-1", "TP1", "op", "CS-TQA", t("10:00"), t("09:00"), null), "t"));
     }
+
+    @Test
+    @DisplayName("A reservation appended with a stale stream version fails (another replica reserved first)")
+    void staleStreamVersionIsRefused() {
+        history.startStreamIfMissing(aircraft);
+        long versionSeenBeforeChecks = history.currentVersion("CS-TQA");
+        // Another replica reserves meanwhile:
+        service.process(command("m1", "saga-1", "08:00", "10:00"), "t");
+
+        assertThrows(aisafe.shared.domain.ConcurrencyException.class, () -> history.recordReservation("CS-TQA",
+                new aisafe.aircrafts.eventsourcing.ReservationEventPayload("r2", "saga-2", "TP2", null, null, null),
+                "planner", versionSeenBeforeChecks));
+    }
 }
