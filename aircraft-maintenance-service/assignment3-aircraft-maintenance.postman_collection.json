@@ -1,0 +1,1488 @@
+{
+    "info": {
+        "name": "AISafe - Aircraft & Maintenance (Assignment 3: Event Sourcing and SFO Saga T3)",
+        "description": "Event store, temporal queries and step T3 of the SFO Saga. Run the 3 instances with the profiles jpa,instanceN,shared-db and RabbitMQ (management on :15672). T3 commands are published through the RabbitMQ management API, so the orchestrator is not needed.",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "0. Login as Admin (Instance 1)",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "pm.collectionVariables.set('admin_token', pm.response.json().token);"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance1_url}}/api/auth/login",
+                    "host": [
+                        "{{instance1_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "auth",
+                        "login"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"username\": \"admin\",\n    \"password\": \"admin123\"\n}"
+                }
+            }
+        },
+        {
+            "name": "1. Login as ATCC (Instance 1)",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "pm.collectionVariables.set('jwt_token', pm.response.json().token);"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance1_url}}/api/auth/login",
+                    "host": [
+                        "{{instance1_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "auth",
+                        "login"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"username\": \"atcc\",\n    \"password\": \"atcc123\"\n}"
+                }
+            }
+        },
+        {
+            "name": "2. Start the CS-TKA stream: PATCH to AVAILABLE on Instance 1",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "PATCH",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{jwt_token}}",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance1_url}}/api/aircrafts/CS-TKA",
+                    "host": [
+                        "{{instance1_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "aircrafts",
+                        "CS-TKA"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"status\": \"AVAILABLE\"\n}"
+                }
+            }
+        },
+        {
+            "name": "3. Event history of CS-TKA on Instance 2 (audit trail, shared event store)",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "var events = pm.response.json();",
+                            "pm.test('Stream starts with AircraftRegistered', function () {",
+                            "    pm.expect(events[0].eventType).to.eql('AircraftRegistered');",
+                            "});",
+                            "pm.test('Every event records its principal', function () {",
+                            "    events.forEach(function (e) { pm.expect(e.principal).to.be.a('string').and.not.empty; });",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_token}}",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance2_url}}/api/v3/aircraft/CS-TKA/events",
+                    "host": [
+                        "{{instance2_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "v3",
+                        "aircraft",
+                        "CS-TKA",
+                        "events"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "4. Temporal query: current state of CS-TKA on Instance 3",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "var s = pm.response.json();",
+                            "pm.test('State rebuilt from the stream', function () {",
+                            "    pm.expect(s.registrationNumber).to.eql('CS-TKA');",
+                            "    pm.expect(s.version).to.be.above(0);",
+                            "    pm.expect(s.state.status).to.eql('AVAILABLE');",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_token}}",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance3_url}}/api/v3/aircraft/CS-TKA/state",
+                    "host": [
+                        "{{instance3_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "v3",
+                        "aircraft",
+                        "CS-TKA",
+                        "state"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "5. Temporal query before the aircraft existed returns 404",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 404', function () {",
+                            "    pm.response.to.have.status(404);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_token}}",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance1_url}}/api/v3/aircraft/CS-TKA/state?at=2000-01-01T00:00:00Z",
+                    "host": [
+                        "{{instance1_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "v3",
+                        "aircraft",
+                        "CS-TKA",
+                        "state"
+                    ],
+                    "query": [
+                        {
+                            "key": "at",
+                            "value": "2000-01-01T00:00:00Z"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "6. Temporal query with an invalid instant returns 400",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 400', function () {",
+                            "    pm.response.to.have.status(400);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_token}}",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance1_url}}/api/v3/aircraft/CS-TKA/state?at=yesterday",
+                    "host": [
+                        "{{instance1_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "v3",
+                        "aircraft",
+                        "CS-TKA",
+                        "state"
+                    ],
+                    "query": [
+                        {
+                            "key": "at",
+                            "value": "yesterday"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "7. Temporal query without JWT is refused",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 403', function () {",
+                            "    pm.response.to.have.status(403);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{instance1_url}}/api/v3/aircraft/CS-TKA/state",
+                    "host": [
+                        "{{instance1_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "v3",
+                        "aircraft",
+                        "CS-TKA",
+                        "state"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "8. Setup: create the test queue for T3 replies",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Queue ready', function () { pm.expect(pm.response.code).to.be.oneOf([201, 204]); });"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "PUT",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{rabbitmq_url}}/api/queues/%2F/postman.t3.replies",
+                    "host": [
+                        "{{rabbitmq_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "queues",
+                        "%2F",
+                        "postman.t3.replies"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"durable\": false,\n    \"auto_delete\": false\n}"
+                }
+            }
+        },
+        {
+            "name": "9. Setup: bind it to saga.t3.response",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Bound', function () { pm.expect(pm.response.code).to.be.oneOf([201, 204]); });"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{rabbitmq_url}}/api/bindings/%2F/e/aisafe.saga/q/postman.t3.replies",
+                    "host": [
+                        "{{rabbitmq_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "bindings",
+                        "%2F",
+                        "e",
+                        "aisafe.saga",
+                        "q",
+                        "postman.t3.replies"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"routing_key\": \"saga.t3.response\"\n}"
+                }
+            }
+        },
+        {
+            "name": "10. Setup: empty the test queue",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Purged', function () { pm.expect(pm.response.code).to.be.oneOf([200, 204]); });"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "DELETE",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{rabbitmq_url}}/api/queues/%2F/postman.t3.replies/contents",
+                    "host": [
+                        "{{rabbitmq_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "queues",
+                        "%2F",
+                        "postman.t3.replies",
+                        "contents"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "11. T3 command: reserve CS-TKA 08:00-10:00 (saga 1)",
+            "event": [
+                {
+                    "listen": "prerequest",
+                    "script": {
+                        "exec": [
+                            "var d = new Date(Date.UTC(2030 + Math.floor(Math.random() * 60), Math.floor(Math.random() * 12), 1 + Math.floor(Math.random() * 27)));",
+                            "pm.collectionVariables.set('t3_day', d.toISOString().substring(0, 10));",
+                            "['1', '2', '3'].forEach(function (n) {",
+                            "    pm.collectionVariables.set('saga' + n, 'saga-' + n + '-' + Date.now());",
+                            "    pm.collectionVariables.set('msg' + n, 'msg-' + n + '-' + Date.now());",
+                            "});",
+                            "var payload = {messageId: pm.collectionVariables.get('msg1'), sagaId: pm.collectionVariables.get('saga1'), flightDesignator: 'TP1234-' + pm.collectionVariables.get('t3_day').replace(/-/g, ''), operationId: 'op-' + pm.collectionVariables.get('saga1'), aircraftRegistration: 'CS-TKA', departureDateTime: pm.collectionVariables.get('t3_day') + 'T08:00:00Z', arrivalDateTime: pm.collectionVariables.get('t3_day') + 'T10:00:00Z', requestedBy: 'planner'};",
+                            "pm.collectionVariables.set('amqp_body', JSON.stringify({properties: {content_type: 'application/json',",
+                            "    headers: {traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'}},",
+                            "    routing_key: 'saga.t3.aircraft-maintenance.command', payload: JSON.stringify(payload), payload_encoding: 'string'}));"
+                        ],
+                        "type": "text/javascript"
+                    }
+                },
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "pm.test('Message routed to the T3 queue', function () {",
+                            "    pm.expect(pm.response.json().routed).to.eql(true);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{rabbitmq_url}}/api/exchanges/%2F/aisafe.saga/publish",
+                    "host": [
+                        "{{rabbitmq_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "exchanges",
+                        "%2F",
+                        "aisafe.saga",
+                        "publish"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{{amqp_body}}"
+                }
+            }
+        },
+        {
+            "name": "12. T3 reply: COMPLETED (aircraft reserved)",
+            "event": [
+                {
+                    "listen": "prerequest",
+                    "script": {
+                        "exec": [
+                            "setTimeout(function () {}, 1500);",
+                            "setTimeout(function () {}, 1500);"
+                        ],
+                        "type": "text/javascript"
+                    }
+                },
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "var msgs = pm.response.json();",
+                            "pm.test('One T3 reply received', function () { pm.expect(msgs.length).to.eql(1); });",
+                            "var reply = JSON.parse(msgs[0].payload);",
+                            "console.log('T3 reply', reply);",
+                            "pm.test('Reply is for step T3', function () { pm.expect(reply.step).to.eql('T3'); });",
+                            "pm.test('COMPLETED', function () { pm.expect(reply.status).to.eql('COMPLETED'); });",
+                            "pm.test('Trace id propagated from traceparent', function () { pm.expect(reply.traceId).to.eql('4bf92f3577b34da6a3ce929d0e0e4736'); });",
+                            "pm.collectionVariables.set('reservation1', reply.reservationId);"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{rabbitmq_url}}/api/queues/%2F/postman.t3.replies/get",
+                    "host": [
+                        "{{rabbitmq_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "queues",
+                        "%2F",
+                        "postman.t3.replies",
+                        "get"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"count\": 1,\n    \"ackmode\": \"ack_requeue_false\",\n    \"encoding\": \"auto\"\n}"
+                }
+            }
+        },
+        {
+            "name": "13. Idempotency: publish the SAME command again",
+            "event": [
+                {
+                    "listen": "prerequest",
+                    "script": {
+                        "exec": [
+                            "var payload = {messageId: pm.collectionVariables.get('msg1'), sagaId: pm.collectionVariables.get('saga1'), flightDesignator: 'TP1234-' + pm.collectionVariables.get('t3_day').replace(/-/g, ''), operationId: 'op-' + pm.collectionVariables.get('saga1'), aircraftRegistration: 'CS-TKA', departureDateTime: pm.collectionVariables.get('t3_day') + 'T08:00:00Z', arrivalDateTime: pm.collectionVariables.get('t3_day') + 'T10:00:00Z', requestedBy: 'planner'};",
+                            "pm.collectionVariables.set('amqp_body', JSON.stringify({properties: {content_type: 'application/json',",
+                            "    headers: {traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'}},",
+                            "    routing_key: 'saga.t3.aircraft-maintenance.command', payload: JSON.stringify(payload), payload_encoding: 'string'}));"
+                        ],
+                        "type": "text/javascript"
+                    }
+                },
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "pm.test('Message routed to the T3 queue', function () {",
+                            "    pm.expect(pm.response.json().routed).to.eql(true);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{rabbitmq_url}}/api/exchanges/%2F/aisafe.saga/publish",
+                    "host": [
+                        "{{rabbitmq_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "exchanges",
+                        "%2F",
+                        "aisafe.saga",
+                        "publish"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{{amqp_body}}"
+                }
+            }
+        },
+        {
+            "name": "14. T3 reply to the duplicate: same reservation, nothing new",
+            "event": [
+                {
+                    "listen": "prerequest",
+                    "script": {
+                        "exec": [
+                            "setTimeout(function () {}, 1500);",
+                            "setTimeout(function () {}, 1500);"
+                        ],
+                        "type": "text/javascript"
+                    }
+                },
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "var msgs = pm.response.json();",
+                            "pm.test('One T3 reply received', function () { pm.expect(msgs.length).to.eql(1); });",
+                            "var reply = JSON.parse(msgs[0].payload);",
+                            "console.log('T3 reply', reply);",
+                            "pm.test('Reply is for step T3', function () { pm.expect(reply.step).to.eql('T3'); });",
+                            "pm.test('Same reply as the first', function () {",
+                            "    pm.expect(reply.status).to.eql('COMPLETED');",
+                            "    pm.expect(reply.reservationId).to.eql(pm.collectionVariables.get('reservation1'));",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{rabbitmq_url}}/api/queues/%2F/postman.t3.replies/get",
+                    "host": [
+                        "{{rabbitmq_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "queues",
+                        "%2F",
+                        "postman.t3.replies",
+                        "get"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"count\": 1,\n    \"ackmode\": \"ack_requeue_false\",\n    \"encoding\": \"auto\"\n}"
+                }
+            }
+        },
+        {
+            "name": "15. Event store has ONE AircraftReserved for saga 1",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "var events = pm.response.json();",
+                            "var saga = pm.collectionVariables.get('saga1');",
+                            "var reserved = events.filter(function (e) { return e.eventType === 'AircraftReserved' && e.payload.sagaId === saga; });",
+                            "pm.test('Exactly one reservation event for saga 1', function () { pm.expect(reserved.length).to.eql(1); });",
+                            "pm.test('Principal of the saga recorded', function () { pm.expect(reserved[0].principal).to.eql('planner'); });",
+                            "pm.collectionVariables.set('reserved_at', reserved[0].occurredAt);"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_token}}",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance3_url}}/api/v3/aircraft/CS-TKA/events",
+                    "host": [
+                        "{{instance3_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "v3",
+                        "aircraft",
+                        "CS-TKA",
+                        "events"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "16. T3 command: departure at 10:34, 34 min after arrival (saga 2)",
+            "event": [
+                {
+                    "listen": "prerequest",
+                    "script": {
+                        "exec": [
+                            "var payload = {messageId: pm.collectionVariables.get('msg2'), sagaId: pm.collectionVariables.get('saga2'), flightDesignator: 'TP1234-' + pm.collectionVariables.get('t3_day').replace(/-/g, ''), operationId: 'op-' + pm.collectionVariables.get('saga2'), aircraftRegistration: 'CS-TKA', departureDateTime: pm.collectionVariables.get('t3_day') + 'T10:34:00Z', arrivalDateTime: pm.collectionVariables.get('t3_day') + 'T12:00:00Z', requestedBy: 'planner'};",
+                            "pm.collectionVariables.set('amqp_body', JSON.stringify({properties: {content_type: 'application/json',",
+                            "    headers: {traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'}},",
+                            "    routing_key: 'saga.t3.aircraft-maintenance.command', payload: JSON.stringify(payload), payload_encoding: 'string'}));"
+                        ],
+                        "type": "text/javascript"
+                    }
+                },
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "pm.test('Message routed to the T3 queue', function () {",
+                            "    pm.expect(pm.response.json().routed).to.eql(true);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{rabbitmq_url}}/api/exchanges/%2F/aisafe.saga/publish",
+                    "host": [
+                        "{{rabbitmq_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "exchanges",
+                        "%2F",
+                        "aisafe.saga",
+                        "publish"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{{amqp_body}}"
+                }
+            }
+        },
+        {
+            "name": "17. T3 reply: REJECTED TURNAROUND_CONFLICT (minimum turnaround 35 min, G = 5)",
+            "event": [
+                {
+                    "listen": "prerequest",
+                    "script": {
+                        "exec": [
+                            "setTimeout(function () {}, 1500);",
+                            "setTimeout(function () {}, 1500);"
+                        ],
+                        "type": "text/javascript"
+                    }
+                },
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "var msgs = pm.response.json();",
+                            "pm.test('One T3 reply received', function () { pm.expect(msgs.length).to.eql(1); });",
+                            "var reply = JSON.parse(msgs[0].payload);",
+                            "console.log('T3 reply', reply);",
+                            "pm.test('Reply is for step T3', function () { pm.expect(reply.step).to.eql('T3'); });",
+                            "pm.test('REJECTED because of the turnaround', function () {",
+                            "    pm.expect(reply.status).to.eql('REJECTED');",
+                            "    pm.expect(reply.reasonCode).to.eql('TURNAROUND_CONFLICT');",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{rabbitmq_url}}/api/queues/%2F/postman.t3.replies/get",
+                    "host": [
+                        "{{rabbitmq_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "queues",
+                        "%2F",
+                        "postman.t3.replies",
+                        "get"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"count\": 1,\n    \"ackmode\": \"ack_requeue_false\",\n    \"encoding\": \"auto\"\n}"
+                }
+            }
+        },
+        {
+            "name": "18. T3 command: departure at 10:35, exactly 35 min after (saga 3)",
+            "event": [
+                {
+                    "listen": "prerequest",
+                    "script": {
+                        "exec": [
+                            "var payload = {messageId: pm.collectionVariables.get('msg3'), sagaId: pm.collectionVariables.get('saga3'), flightDesignator: 'TP1234-' + pm.collectionVariables.get('t3_day').replace(/-/g, ''), operationId: 'op-' + pm.collectionVariables.get('saga3'), aircraftRegistration: 'CS-TKA', departureDateTime: pm.collectionVariables.get('t3_day') + 'T10:35:00Z', arrivalDateTime: pm.collectionVariables.get('t3_day') + 'T12:00:00Z', requestedBy: 'planner'};",
+                            "pm.collectionVariables.set('amqp_body', JSON.stringify({properties: {content_type: 'application/json',",
+                            "    headers: {traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'}},",
+                            "    routing_key: 'saga.t3.aircraft-maintenance.command', payload: JSON.stringify(payload), payload_encoding: 'string'}));"
+                        ],
+                        "type": "text/javascript"
+                    }
+                },
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "pm.test('Message routed to the T3 queue', function () {",
+                            "    pm.expect(pm.response.json().routed).to.eql(true);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{rabbitmq_url}}/api/exchanges/%2F/aisafe.saga/publish",
+                    "host": [
+                        "{{rabbitmq_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "exchanges",
+                        "%2F",
+                        "aisafe.saga",
+                        "publish"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{{amqp_body}}"
+                }
+            }
+        },
+        {
+            "name": "19. T3 reply: COMPLETED",
+            "event": [
+                {
+                    "listen": "prerequest",
+                    "script": {
+                        "exec": [
+                            "setTimeout(function () {}, 1500);",
+                            "setTimeout(function () {}, 1500);"
+                        ],
+                        "type": "text/javascript"
+                    }
+                },
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "var msgs = pm.response.json();",
+                            "pm.test('One T3 reply received', function () { pm.expect(msgs.length).to.eql(1); });",
+                            "var reply = JSON.parse(msgs[0].payload);",
+                            "console.log('T3 reply', reply);",
+                            "pm.test('Reply is for step T3', function () { pm.expect(reply.step).to.eql('T3'); });",
+                            "pm.test('COMPLETED', function () { pm.expect(reply.status).to.eql('COMPLETED'); });"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{rabbitmq_url}}/api/queues/%2F/postman.t3.replies/get",
+                    "host": [
+                        "{{rabbitmq_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "queues",
+                        "%2F",
+                        "postman.t3.replies",
+                        "get"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"count\": 1,\n    \"ackmode\": \"ack_requeue_false\",\n    \"encoding\": \"auto\"\n}"
+                }
+            }
+        },
+        {
+            "name": "20. T3 compensation of saga 1 (release the reservation)",
+            "event": [
+                {
+                    "listen": "prerequest",
+                    "script": {
+                        "exec": [
+                            "var payload = {messageId: 'comp-' + pm.collectionVariables.get('saga1'), correlationId: pm.collectionVariables.get('msg1'), sagaId: pm.collectionVariables.get('saga1'), aircraftRegistration: 'CS-TKA'};",
+                            "pm.collectionVariables.set('amqp_body', JSON.stringify({properties: {content_type: 'application/json',",
+                            "    headers: {traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'}},",
+                            "    routing_key: 'saga.t3.aircraft-maintenance.compensate', payload: JSON.stringify(payload), payload_encoding: 'string'}));"
+                        ],
+                        "type": "text/javascript"
+                    }
+                },
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "pm.test('Message routed to the T3 queue', function () {",
+                            "    pm.expect(pm.response.json().routed).to.eql(true);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{rabbitmq_url}}/api/exchanges/%2F/aisafe.saga/publish",
+                    "host": [
+                        "{{rabbitmq_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "exchanges",
+                        "%2F",
+                        "aisafe.saga",
+                        "publish"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{{amqp_body}}"
+                }
+            }
+        },
+        {
+            "name": "21. T3 reply: COMPENSATED",
+            "event": [
+                {
+                    "listen": "prerequest",
+                    "script": {
+                        "exec": [
+                            "setTimeout(function () {}, 1500);",
+                            "setTimeout(function () {}, 1500);"
+                        ],
+                        "type": "text/javascript"
+                    }
+                },
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "var msgs = pm.response.json();",
+                            "pm.test('One T3 reply received', function () { pm.expect(msgs.length).to.eql(1); });",
+                            "var reply = JSON.parse(msgs[0].payload);",
+                            "console.log('T3 reply', reply);",
+                            "pm.test('Reply is for step T3', function () { pm.expect(reply.step).to.eql('T3'); });",
+                            "pm.test('COMPENSATED', function () { pm.expect(reply.status).to.eql('COMPENSATED'); });",
+                            "pm.test('Same reservation released', function () { pm.expect(reply.reservationId).to.eql(pm.collectionVariables.get('reservation1')); });"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{rabbitmq_url}}/api/queues/%2F/postman.t3.replies/get",
+                    "host": [
+                        "{{rabbitmq_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "queues",
+                        "%2F",
+                        "postman.t3.replies",
+                        "get"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"count\": 1,\n    \"ackmode\": \"ack_requeue_false\",\n    \"encoding\": \"auto\"\n}"
+                }
+            }
+        },
+        {
+            "name": "22. Temporal query at the moment saga 1 reserved: reservation active",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "var s = pm.response.json(); var saga = pm.collectionVariables.get('saga1');",
+                            "pm.test('Saga 1 reservation active at that instant', function () {",
+                            "    pm.expect(s.activeReservations.map(function (r) { return r.sagaId; })).to.include(saga);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_token}}",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance1_url}}/api/v3/aircraft/CS-TKA/state?at={{reserved_at}}",
+                    "host": [
+                        "{{instance1_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "v3",
+                        "aircraft",
+                        "CS-TKA",
+                        "state"
+                    ],
+                    "query": [
+                        {
+                            "key": "at",
+                            "value": "{{reserved_at}}"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "23. Temporal query now: saga 1 reservation released",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "var s = pm.response.json(); var saga = pm.collectionVariables.get('saga1');",
+                            "pm.test('Saga 1 reservation no longer active', function () {",
+                            "    pm.expect(s.activeReservations.map(function (r) { return r.sagaId; })).to.not.include(saga);",
+                            "});",
+                            "pm.test('Last event is ReservationReleased', function () { pm.expect(s.lastEventType).to.eql('ReservationReleased'); });"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_token}}",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance2_url}}/api/v3/aircraft/CS-TKA/state",
+                    "host": [
+                        "{{instance2_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "v3",
+                        "aircraft",
+                        "CS-TKA",
+                        "state"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "24. Dead letter queue: publish an invalid T3 command",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{rabbitmq_url}}/api/exchanges/%2F/aisafe.saga/publish",
+                    "host": [
+                        "{{rabbitmq_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "exchanges",
+                        "%2F",
+                        "aisafe.saga",
+                        "publish"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"properties\": {},\n    \"routing_key\": \"saga.t3.aircraft-maintenance.command\",\n    \"payload\": \"this is not json\",\n    \"payload_encoding\": \"string\"\n}"
+                }
+            }
+        },
+        {
+            "name": "25. Dead letter queue: inspect (admin)",
+            "event": [
+                {
+                    "listen": "prerequest",
+                    "script": {
+                        "exec": [
+                            "setTimeout(function () {}, 1500);",
+                            "setTimeout(function () {}, 1500);",
+                            "setTimeout(function () {}, 1500);"
+                        ],
+                        "type": "text/javascript"
+                    }
+                },
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "var dlq = pm.response.json().find(function (q) { return q.queue === 'aisafe.saga.t3.aircraft-maintenance.dlq'; });",
+                            "pm.test('Invalid command is in the T3 dead letter queue', function () { pm.expect(dlq.messageCount).to.be.above(0); });"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_token}}",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance1_url}}/api/admin/dlq",
+                    "host": [
+                        "{{instance1_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "admin",
+                        "dlq"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "26. Dead letter queue: admin only",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 403', function () {",
+                            "    pm.response.to.have.status(403);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{jwt_token}}",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance1_url}}/api/admin/dlq",
+                    "host": [
+                        "{{instance1_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "admin",
+                        "dlq"
+                    ]
+                }
+            }
+        }
+    ],
+    "variable": [
+        {
+            "key": "instance1_url",
+            "value": "http://localhost:8081",
+            "type": "string"
+        },
+        {
+            "key": "instance2_url",
+            "value": "http://localhost:8082",
+            "type": "string"
+        },
+        {
+            "key": "instance3_url",
+            "value": "http://localhost:8083",
+            "type": "string"
+        },
+        {
+            "key": "rabbitmq_url",
+            "value": "http://localhost:15672",
+            "type": "string"
+        },
+        {
+            "key": "admin_token",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "jwt_token",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "t3_day",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "saga1",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "saga2",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "saga3",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "msg1",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "msg2",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "msg3",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "reservation1",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "reserved_at",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "amqp_body",
+            "value": "",
+            "type": "string"
+        }
+    ]
+}
