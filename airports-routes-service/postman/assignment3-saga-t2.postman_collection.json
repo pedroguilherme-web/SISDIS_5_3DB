@@ -8,6 +8,13 @@
       "name": "AMQP T2 success",
       "request": {
         "description": "Publish this payload to saga.t2.airports-routes.command",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {"key": "username", "value": "{{rabbitmq_username}}", "type": "string"},
+            {"key": "password", "value": "{{rabbitmq_password}}", "type": "string"}
+          ]
+        },
         "method": "POST",
         "header": [{"key": "Content-Type", "value": "application/json"}],
         "url": "{{rabbitmq_http_api}}/api/exchanges/%2F/aisafe.saga/publish",
@@ -20,6 +27,13 @@
     {
       "name": "AMQP T2 R2 rejection",
       "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {"key": "username", "value": "{{rabbitmq_username}}", "type": "string"},
+            {"key": "password", "value": "{{rabbitmq_password}}", "type": "string"}
+          ]
+        },
         "method": "POST",
         "header": [{"key": "Content-Type", "value": "application/json"}],
         "url": "{{rabbitmq_http_api}}/api/exchanges/%2F/aisafe.saga/publish",
@@ -41,6 +55,8 @@
   "variable": [
     {"key": "airports_routes_url", "value": "http://localhost:8092"},
     {"key": "rabbitmq_http_api", "value": "http://localhost:15672"},
+    {"key": "rabbitmq_username", "value": ""},
+    {"key": "rabbitmq_password", "value": ""},
     {"key": "admin_jwt", "value": ""}
   ]
 }

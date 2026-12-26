@@ -2,7 +2,7 @@ package aisafe.saga.infrastructure.messaging;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.amqp.core.Message;
-import org.springframework.amqp.rabbit.core.RabbitAdmin;
+import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -20,14 +20,14 @@ import java.util.Map;
 @ConditionalOnProperty(name = "aisafe.messaging.enabled", havingValue = "true")
 public class DlqAdminController {
 
-    private final RabbitAdmin rabbitAdmin;
+    private final AmqpAdmin rabbitAdmin;
     private final RabbitTemplate rabbitTemplate;
     private final ObjectMapper objectMapper;
     private final String dlqName;
     private final String sagaExchange;
     private final String commandRoutingKey;
 
-    public DlqAdminController(RabbitAdmin rabbitAdmin,
+    public DlqAdminController(AmqpAdmin rabbitAdmin,
                               RabbitTemplate rabbitTemplate,
                               ObjectMapper objectMapper,
                               @Value("${aisafe.messaging.saga.dlq:aisafe.saga.t2.airports-routes.dlq}") String dlqName,
