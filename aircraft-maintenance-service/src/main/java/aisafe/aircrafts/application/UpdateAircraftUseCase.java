@@ -11,6 +11,7 @@ import aisafe.shared.domain.ConcurrencyException;
  * Use case for updating the details of an existing aircraft in the system.
  */
 import aisafe.aircrafts.cqrs.events.AircraftStatusChangedEvent;
+import aisafe.aircrafts.cqrs.events.AircraftUpdatedEvent;
 import aisafe.shared.infrastructure.messaging.DomainEventPublisher;
 import aisafe.shared.infrastructure.messaging.RabbitMQConfig;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -80,6 +81,17 @@ public class UpdateAircraftUseCase {
         aircraftRepository.save(aircraft);
         if (history != null) {
             history.recordUpdate(aircraft);
+        }
+
+        if (eventPublisher != null) {
+            // Full snapshot, so the read model also follows model, seats and range changes.
+            eventPublisher.publish(RabbitMQConfig.ROUTING_KEY_AIRCRAFT_UPDATED, new AircraftUpdatedEvent(
+                    aircraft.getRegistrationNumber().getNumber(),
+                    aircraft.getModel() != null ? aircraft.getModel().getModelName() : null,
+                    aircraft.getStatus().name(),
+                    aircraft.getSeatCapacity(),
+                    aircraft.getRange()
+            ));
         }
 
         if (eventPublisher != null && previousStatus != targetStatus) {

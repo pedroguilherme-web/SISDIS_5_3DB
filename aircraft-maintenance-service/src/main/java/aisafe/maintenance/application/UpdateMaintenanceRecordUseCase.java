@@ -1,5 +1,7 @@
 package aisafe.maintenance.application;
 
+import aisafe.maintenance.cqrs.events.MaintenanceCanceledEvent;
+
 import aisafe.shared.application.UseCase;
 import aisafe.shared.domain.ConcurrencyException;
 import aisafe.maintenance.application.dtos.MaintenanceRecordResponse;
@@ -69,6 +71,15 @@ public class UpdateMaintenanceRecordUseCase {
                     record.getNotes()
             );
             eventPublisher.publish(RabbitMQConfig.ROUTING_KEY_MAINTENANCE_COMPLETED, event);
+        }
+
+        boolean wasPending = previousStatus == MaintenanceStatus.PLANNED || previousStatus == MaintenanceStatus.IN_PROGRESS;
+        if (eventPublisher != null && wasPending && request.status() == MaintenanceStatus.CANCELED) {
+            eventPublisher.publish(RabbitMQConfig.ROUTING_KEY_MAINTENANCE_CANCELED, new MaintenanceCanceledEvent(
+                    record.getRecordId().toString(),
+                    record.getAircraftRegistration().getNumber(),
+                    "Canceled"
+            ));
         }
 
         Long newVersion = recordRepository.findVersionFor(recordId);

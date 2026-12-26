@@ -1,5 +1,10 @@
 package aisafe.aircrafts.application;
 
+import aisafe.aircrafts.cqrs.events.AircraftRemovedEvent;
+import aisafe.shared.infrastructure.messaging.DomainEventPublisher;
+import aisafe.shared.infrastructure.messaging.RabbitMQConfig;
+import org.springframework.beans.factory.annotation.Autowired;
+
 import aisafe.aircrafts.domain.Aircraft;
 import aisafe.aircrafts.domain.AircraftNotFoundException;
 import aisafe.aircrafts.domain.AircraftRepository;
@@ -14,6 +19,7 @@ import aisafe.shared.domain.ResourceInUseException;
  */
 @UseCase
 public class DeleteAircraftUseCase {
+    private DomainEventPublisher eventPublisher;
     private final AircraftRepository aircraftRepository;
     private final MaintenanceRecordRepository recordRepository;
     private final FlightServiceClient flightServiceClient;
@@ -43,5 +49,15 @@ public class DeleteAircraftUseCase {
         }
 
         aircraftRepository.delete(aircraft);
+
+        if (eventPublisher != null) {
+            eventPublisher.publish(RabbitMQConfig.ROUTING_KEY_AIRCRAFT_REMOVED,
+                    new AircraftRemovedEvent(registration.getNumber()));
+        }
+    }
+
+    @Autowired
+    public void setEventPublisher(DomainEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
     }
 }
