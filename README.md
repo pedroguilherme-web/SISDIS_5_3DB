@@ -179,3 +179,27 @@ Use the `-l` flag to preview which files would be converted without actually gen
 ## Documentation
 
 Full internal documentation - use cases, glossary, FURPS+, domain model, Postman collection, and client Q&A - is available at [`docs/README.md`](docs/README.md).
+
+## Assignment 3 - deployment from scratch (Kubernetes)
+
+Requirements: Docker, kubectl, minikube (or kind), openssl, keytool (JDK 21).
+
+```bash
+minikube start --cpus=4 --memory=8g
+minikube addons enable metrics-server
+./scripts/k8s/deploy.sh          # CA + TLS secrets, random secrets, infrastructure, image, Aircraft & Maintenance
+kubectl apply -f airports-routes-service/k8s/   # Airports & Routes (create its Secret first, see secret-template.yaml)
+```
+
+What `deploy.sh` creates in namespace `aisafe`: PostgreSQL of Aircraft & Maintenance, RabbitMQ (TLS), Keycloak (realm
+`aisafe`), OpenTelemetry collector, Jaeger, Prometheus (with the A3 alerts), Grafana (dashboard), Loki and Fluent Bit,
+and the Aircraft & Maintenance Deployment (3 replicas, HPA 2-6). Generated passwords are in `pki-out/secrets.env`
+(ignored by Git). Port-forward commands are printed at the end.
+
+Tokens for Postman: `./scripts/load-test/token.sh planner1` (or admin1, engineer1, auditor1) after
+`kubectl -n aisafe port-forward svc/keycloak 8180:8080`.
+
+Load test and HPA evidence: `./scripts/load-test/run-hpa-test.sh` (needs k6).
+
+CI/CD: `.github/workflows/aircraft-maintenance.yml` (build, tests, contract tests, Newman, image to GHCR, deploy to kind).
+Design documents of Assignment 3: `design/README.md` (section "Assignment 3 documents") and `design/adr/`.

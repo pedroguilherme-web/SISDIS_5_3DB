@@ -1,6 +1,6 @@
 # Aircraft & Maintenance Service (Autonomous Component)
 
-**Assignment 1 – Sistemas Distribuídos (LETI-SIDIS / PSOFT)**  
+**Assignments 1, 2 and 3 – Sistemas Distribuídos (LETI-SIDIS)** – Group 5  
 **Student:** Martim Alves (1240690)  
 **Academic Year:** 2026/2027  
 
@@ -80,3 +80,51 @@ Import the file [`aisafe-aircraft-maintenance.postman_collection.json`](aisafe-a
 4. **Resilience & Fault Tolerance:**
    * Query non-existent aircraft `CS-ZZZ` on Instance 1 $\rightarrow$ queries all configured peers $\rightarrow$ none has it $\rightarrow$ returns clean `404 Not Found` without circular storms.
    * Stop an instance, query from another $\rightarrow$ timeout is caught and logged, remaining peers are queried, returning `404 Not Found` gracefully without crashing.
+
+
+---
+
+## 5. Assignment 3 - what this service has
+
+| Requirement | Where |
+|---|---|
+| Event Sourcing of the aircraft (event store shared by the replicas, snapshot every 10 events, expected version, principal, upcasting) | `aircrafts/eventsourcing/`, ADR-001, ADR-003 |
+| Temporal query and audit trail | `GET /api/v3/aircraft/{id}/state?at=...`, `GET /api/v3/aircraft/{id}/events` |
+| CQRS read model fed by the event stream, rebuild by replay | `FleetEventStreamProjection`, `POST /api/v3/admin/projections/fleet/rebuild`, ADR-004 |
+| SFO Saga step T3 (turnaround 35 min, maintenance check, compensation, idempotency, countermeasures) | `saga/`, ADR-002 |
+| Rule R2 data (minimum runway length of the model) | `AircraftModel.minimumRunwayLengthMeters`, gRPC catalog |
+| JSON logs with traceId and sagaId, Prometheus metrics, saga metrics, readiness with DB and RabbitMQ | `logback-spring.xml`, `SagaT3Metrics`, `/actuator/prometheus` |
+| Resilience4j (retry with backoff and jitter, circuit breaker, bulkhead, timeout, fallback) | `shared/infrastructure/resilience/`, ADR-005 |
+| OAuth2 resource server (Keycloak), roles ADMIN / FLIGHT_PLANNER / MAINTENANCE_ENGINEER / AUDITOR, client credentials | `security/infrastructure/`, ADR-006 |
+| mTLS and RabbitMQ TLS, private CA of the group | profile `tls`, `scripts/pki/` |
+| gRPC internal interaction with Protocol Buffers contract test | `src/main/proto/aircraft_catalog.proto`, ADR-007 |
+| Pact message contract of the T3 replies | `src/test/resources/pacts/`, `T3MessagePactProviderTest` |
+| Docker image, Kubernetes (3 replicas, HPA 2-6, probes, limits, ConfigMap, Secrets), CI/CD | `Dockerfile`, `k8s/`, `.github/workflows/aircraft-maintenance.yml`, ADR-008 |
+| OpenAPI 3 and service catalogue | `src/main/resources/openapi.yaml`, `catalog-info.yaml` |
+
+Design documents: `design/ASSIGNMENT3_*.md` and `design/adr/`.
+
+## 6. Running locally (IntelliJ or terminal)
+
+No secret is in Git, so set these environment variables in the run configuration (any values; the
+JWT secrets must be base64 with 32+ bytes, e.g. `openssl rand -base64 32`):
+
+```
+JWT_SECRET=<base64>   P2P_JWT_SECRET=<base64>   RABBITMQ_USERNAME=guest   RABBITMQ_PASSWORD=guest
+```
+
+1. `docker compose -f docker-compose-rabbitmq.yml up -d` (RabbitMQ, management on http://localhost:15672)
+2. Start the 3 instances:
+   * Assignment 2 behaviour (database per instance): profiles `jpa,instance1` / `jpa,instance2` / `jpa,instance3`
+   * Assignment 3 (event store and saga state shared by the replicas): `jpa,instance1,shared-db` (and 2, 3)
+   * add `plain-logs` for readable logs instead of JSON
+3. Postman: `aisafe-aircraft-maintenance.postman_collection.json` (A1/A2) and
+   `assignment3-aircraft-maintenance.postman_collection.json` (A3, run with `shared-db`).
+   The A3 collection publishes the T3 messages through the RabbitMQ management API, so it does not need the orchestrator.
+
+Ports: API 8081-8083, gRPC 9091-9093. Legacy users (local only): admin, atcc, operator, technician, supervisor,
+planner, engineer, auditor (password `<user>123`). With `OAUTH2_ENABLED=true` the tokens come from Keycloak instead.
+
+## 7. Kubernetes
+
+See the root `README.md` (section Assignment 3 deployment) or run `./scripts/k8s/deploy.sh` on minikube.
