@@ -1,0 +1,65 @@
+# OpenTelemetry collector: receives the traces of the services (OTLP) and sends them to Jaeger.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-collector-config
+  namespace: aisafe
+data:
+  config.yaml: |
+    receivers:
+      otlp:
+        protocols:
+          http: {endpoint: 0.0.0.0:4318}
+          grpc: {endpoint: 0.0.0.0:4317}
+    processors:
+      batch: {}
+    exporters:
+      otlp/jaeger:
+        endpoint: jaeger:4317
+        tls: {insecure: true}
+    service:
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [batch]
+          exporters: [otlp/jaeger]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-collector
+  namespace: aisafe
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: otel-collector}
+  template:
+    metadata:
+      labels: {app: otel-collector}
+    spec:
+      containers:
+        - name: otel-collector
+          image: otel/opentelemetry-collector:0.114.0
+          args: ["--config=/conf/config.yaml"]
+          ports:
+            - {name: otlp-http, containerPort: 4318}
+            - {name: otlp-grpc, containerPort: 4317}
+          resources:
+            requests: {cpu: "50m", memory: "64Mi"}
+            limits: {cpu: "300m", memory: "256Mi"}
+          volumeMounts:
+            - {name: conf, mountPath: /conf}
+      volumes:
+        - name: conf
+          configMap: {name: otel-collector-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-collector
+  namespace: aisafe
+spec:
+  selector: {app: otel-collector}
+  ports:
+    - {name: otlp-http, port: 4318}
+    - {name: otlp-grpc, port: 4317}
