@@ -17,13 +17,18 @@ Group 5 values used here: snapshot every **N = 10** events, minimum turnaround *
 | Temporal query | `GET /api/v3/aircraft/{registration}/state?at=<ISO-8601>` |
 | Audit trail | `GET /api/v3/aircraft/{registration}/events` |
 
-Events of the stream: `AircraftRegistered`, `AircraftUpdated`, `AircraftStatusChanged`, `AircraftGrounded`, `AircraftReturnedToService`, `MaintenanceRecorded`, `AircraftReserved`, `ReservationReleased`.
+Events of the stream: `AircraftRegistered`, `AircraftUpdated`, `AircraftGrounded` (change to INACTIVE), `AircraftReturnedToService`, `AircraftRemoved`, `MaintenanceRecorded`, `MaintenanceCompleted`, `MaintenanceCanceled`, `AircraftReserved`, `ReservationReleased`. Aircraft created by the seed get their `AircraftRegistered` (and a `MaintenanceRecorded` per pending maintenance) when the service starts.
 
 **Temporal query.** The service takes the last snapshot at or before `at` and applies the events after it up to `at`. The answer has the state, the version, the last event and its principal, and the reservations active at that instant. If `at` is missing, the current state is returned. If `at` is invalid the answer is 400, and if there are no events before `at` it is 404.
 
 **Schema evolution.** Each stored event keeps the schema version it was written with. On read, `AircraftEventUpcasters` runs the chain `v1 -> v2 -> ... -> current` for that event type, so old events are never rewritten (the store stays immutable). The current schema is version 1. The chain is tested with an old event that has a renamed field.
 
-**Limitation (hybrid).** The JPA write model of A1/A2 (`aircraft` table) is kept, and the events are written in the same transaction. The event store is the source of truth for history, temporal queries and T3. The CRUD screens of A1 still read the JPA table.
+**Read models are projections of the stream.** `FleetEventStreamProjection` reads the event store from its checkpoint every
+second and applies the events to `aircraft_read_model` (status, model, seats, range, pending maintenances), skipping events whose
+version was already applied. `POST /api/v3/admin/projections/fleet/rebuild` (ADMIN) deletes the read model and replays all
+events from scratch. The A2 AMQP projection keeps working too (idempotent), for the database-per-instance mode.
+
+**Limitation (hybrid, ADR-004).** The JPA write model of A1/A2 (`aircraft` table) is kept, and the events are written in the same transaction. The event store is the source of truth for history, temporal queries, the read model and T3. The CRUD screens of A1 still read the JPA table.
 
 ## 2. SFO Saga - step T3 (reserve aircraft)
 
@@ -77,5 +82,5 @@ The database is still private to this service (database per service). Each repli
 
 1. Start RabbitMQ: `docker compose -f docker-compose-rabbitmq.yml up -d`.
 2. Run instance 1, 2 and 3 with the profiles `jpa,instance1,shared-db` (and `instance2`, `instance3`).
-3. Postman: import `aircraft-maintenance-service/assignment3-aircraft-maintenance.postman_collection.json` and run it (27 requests, 58 assertions). It publishes the T3 messages through the RabbitMQ management API, so the orchestrator is not needed.
+3. Postman: import `aircraft-maintenance-service/assignment3-aircraft-maintenance.postman_collection.json` and run it (35 requests, 70 assertions: event sourcing, T3, idempotency, turnaround, compensation, DLQ, auditor role, projection rebuild, metrics). It publishes the T3 messages through the RabbitMQ management API, so the orchestrator is not needed.
 4. Unit tests: `AircraftHistoryTest`, `AircraftEventUpcastersTest`, `SagaT3ServiceTest`, `SagaT3AmqpListenerTest`.

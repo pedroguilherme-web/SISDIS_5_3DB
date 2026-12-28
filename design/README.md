@@ -202,3 +202,20 @@ All diagrams are written in standard PlantUML using the official C4-PlantUML lib
 * **IntelliJ IDEA / VS Code:** Install the *PlantUML* plugin to preview `.puml` files with real-time rendering.
 * **Online Rendering:** Paste the diagram content into any PlantUML viewer (e.g. [PlantText](https://www.planttext.com/) or [PlantUML Web Server](http://www.plantuml.com/plantuml/uml/)).
 * **Automated Test Suite:** CQRS projections, readiness state transitions, and event listeners are validated 100% green by tests in `AircraftReadModelTest`, `AircraftProjectionListenerTest`, and `FleetReadModelControllerTest` (12 tests total).
+
+
+---
+
+## Assignment 3 documents (Aircraft & Maintenance)
+
+| Document | Content |
+|---|---|
+| `ASSIGNMENT3_PARAMETERS_AND_VARIANTS.md` | Table 1 with the calculations for G = 5 and the variants R2, A1, F0, D1, Q1 |
+| `ASSIGNMENT3_EVENT_SOURCING_SAGA_T3.md` | event store, snapshots, temporal query, upcasting, projections, step T3, countermeasures, idempotency |
+| `ASSIGNMENT3_GAUM_SAGA.md` | design of the choreographed GAUM Saga and comparison with the SFO orchestration |
+| `ASSIGNMENT3_OBSERVABILITY.md` | logs, metrics, traces, health checks, alerts |
+| `ASSIGNMENT3_RESILIENCE.md` | resilience table and failure experiments |
+| `ASSIGNMENT3_SECURITY.md` | access-control matrix, authentication flows, mTLS, certificates, secrets |
+| `ASSIGNMENT3_DEPLOYMENT_GOVERNANCE.md` | Kubernetes deployment view, CI/CD, contracts, SLIs/SLOs, load test |
+| `ASSIGNMENT3_QUALITY_ISO25010.md` | quality attribute scenarios (Q1 + reliability + security) |
+| `adr/ADR-001` ... `ADR-008` | architecture decision records |
