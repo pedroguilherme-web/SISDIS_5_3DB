@@ -92,11 +92,11 @@ public class Bootstrap implements ApplicationRunner {
         // Bootstrap aircraft models
         if (aircraftModelRepository.count() == 0) {
             aircraftModelRepository.save(new AircraftModel("Airbus A320neo", Manufacturer.AIRBUS, 24210.0, 6570.0,
-                    828.0, null, 240));
+                    828.0, null, 240, 1950));
             aircraftModelRepository.save(new AircraftModel("Boeing 737 MAX", Manufacturer.BOEING, 25941.0, 6570.0,
-                    839.0, null, 300));
+                    839.0, null, 300, 2500));
             aircraftModelRepository.save(new AircraftModel("Embraer E195-E2", Manufacturer.EMBRAER, 13000.0, 4260.0,
-                    829.0, null, 146));
+                    829.0, null, 146, 1970));
         }
 
         // Bootstrap aircraft fleet

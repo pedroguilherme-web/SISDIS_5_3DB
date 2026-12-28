@@ -37,5 +37,8 @@ public class AircraftModelJpaEntity {
     @Embedded
     private AircraftModelImageJpaEmbeddable image;
 
+    @Column(name = "minimum_runway_length_meters")
+    private Integer minimumRunwayLengthMeters;
+
     public AircraftModelJpaEntity() {}
 }

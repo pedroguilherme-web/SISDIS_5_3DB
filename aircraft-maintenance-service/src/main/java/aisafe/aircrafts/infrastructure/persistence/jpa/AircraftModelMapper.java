@@ -25,7 +25,8 @@ public class AircraftModelMapper {
                 entity.getMaxRange(),
                 entity.getCruisingSpeed(),
                 image,
-                entity.getMaximumSeatingCapacity()
+                entity.getMaximumSeatingCapacity(),
+                entity.getMinimumRunwayLengthMeters()
         );
     }
 
@@ -39,6 +40,7 @@ public class AircraftModelMapper {
         entity.setMaxRange(domain.getMaxRange());
         entity.setCruisingSpeed(domain.getCruisingSpeed());
         entity.setMaximumSeatingCapacity(domain.getMaximumSeatingCapacity());
+        entity.setMinimumRunwayLengthMeters(domain.getMinimumRunwayLengthMeters());
 
         AircraftModelImage domainImage = domain.getImage();
         if (domainImage != null) {
