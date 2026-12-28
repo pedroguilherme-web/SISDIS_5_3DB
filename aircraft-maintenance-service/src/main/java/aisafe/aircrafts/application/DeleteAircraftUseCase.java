@@ -1,5 +1,6 @@
 package aisafe.aircrafts.application;
 
+import aisafe.aircrafts.eventsourcing.AircraftHistory;
 import aisafe.aircrafts.cqrs.events.AircraftRemovedEvent;
 import aisafe.shared.infrastructure.messaging.DomainEventPublisher;
 import aisafe.shared.infrastructure.messaging.RabbitMQConfig;
@@ -19,6 +20,7 @@ import aisafe.shared.domain.ResourceInUseException;
  */
 @UseCase
 public class DeleteAircraftUseCase {
+    private AircraftHistory history;
     private DomainEventPublisher eventPublisher;
     private final AircraftRepository aircraftRepository;
     private final MaintenanceRecordRepository recordRepository;
@@ -48,12 +50,20 @@ public class DeleteAircraftUseCase {
             throw new ResourceInUseException("Cannot delete aircraft because it has maintenance records.");
         }
 
+        if (history != null) {
+            history.recordRemoval(aircraft);
+        }
         aircraftRepository.delete(aircraft);
 
         if (eventPublisher != null) {
             eventPublisher.publish(RabbitMQConfig.ROUTING_KEY_AIRCRAFT_REMOVED,
                     new AircraftRemovedEvent(registration.getNumber()));
         }
+    }
+
+    @Autowired(required = false)
+    public void setHistory(AircraftHistory history) {
+        this.history = history;
     }
 
     @Autowired

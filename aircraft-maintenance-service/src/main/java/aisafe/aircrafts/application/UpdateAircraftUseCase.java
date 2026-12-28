@@ -80,7 +80,7 @@ public class UpdateAircraftUseCase {
 
         aircraftRepository.save(aircraft);
         if (history != null) {
-            history.recordUpdate(aircraft);
+            history.recordChange(aircraft, previousStatus);
         }
 
         if (eventPublisher != null) {

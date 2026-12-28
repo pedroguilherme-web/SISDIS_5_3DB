@@ -17,6 +17,9 @@ public record AircraftState(
         Double range,
         List<String> features) {
 
+    /** Status of the state after AircraftRemoved. */
+    public static final String REMOVED = "REMOVED";
+
     public static AircraftState from(Aircraft aircraft) {
         return new AircraftState(
                 aircraft.getRegistrationNumber().getNumber(),

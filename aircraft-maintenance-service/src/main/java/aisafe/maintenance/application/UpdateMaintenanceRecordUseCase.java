@@ -1,5 +1,9 @@
 package aisafe.maintenance.application;
 
+import aisafe.aircrafts.eventsourcing.AircraftEventTypes;
+import aisafe.aircrafts.eventsourcing.AircraftHistory;
+import aisafe.aircrafts.eventsourcing.MaintenanceEventPayload;
+
 import aisafe.maintenance.cqrs.events.MaintenanceCanceledEvent;
 
 import aisafe.shared.application.UseCase;
@@ -22,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
  */
 @UseCase
 public class UpdateMaintenanceRecordUseCase {
+    private AircraftHistory history;
     private final MaintenanceRecordRepository recordRepository;
     private DomainEventPublisher eventPublisher;
 
@@ -61,6 +66,15 @@ public class UpdateMaintenanceRecordUseCase {
         }
 
         recordRepository.save(record);
+        if (previousStatus != record.getStatus()) {
+            if (record.getStatus() == MaintenanceStatus.COMPLETED) {
+                recordInStream(record, AircraftEventTypes.MAINTENANCE_COMPLETED);
+            } else if (record.getStatus() == MaintenanceStatus.CANCELED) {
+                recordInStream(record, AircraftEventTypes.MAINTENANCE_CANCELED);
+            } else {
+                recordInStream(record, AircraftEventTypes.MAINTENANCE_RECORDED);
+            }
+        }
 
         if (eventPublisher != null && previousStatus != MaintenanceStatus.COMPLETED && request.status() == MaintenanceStatus.COMPLETED) {
             MaintenanceCompletedEvent event = new MaintenanceCompletedEvent(
@@ -94,5 +108,19 @@ public class UpdateMaintenanceRecordUseCase {
                 record.getComponents().stream().map(Enum::name).collect(Collectors.toSet()),
                 record.getCost()
         );
+    }
+
+    @Autowired(required = false)
+    public void setHistory(AircraftHistory history) {
+        this.history = history;
+    }
+
+    private void recordInStream(MaintenanceRecord record, String eventType) {
+        if (history != null) {
+            history.recordMaintenanceChange(record.getAircraftRegistration().getNumber(), eventType,
+                    new MaintenanceEventPayload(record.getRecordId().toString(), record.getStatus().name(),
+                            record.getStartDate() != null ? record.getStartDate().toString() : null,
+                            record.getExpectedDuration(), record.getDescription()));
+        }
     }
 }

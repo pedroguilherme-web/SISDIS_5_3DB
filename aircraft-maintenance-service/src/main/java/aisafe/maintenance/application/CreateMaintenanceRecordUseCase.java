@@ -1,5 +1,9 @@
 package aisafe.maintenance.application;
 
+import aisafe.aircrafts.eventsourcing.AircraftEventTypes;
+import aisafe.aircrafts.eventsourcing.AircraftHistory;
+import aisafe.aircrafts.eventsourcing.MaintenanceEventPayload;
+
 import aisafe.shared.application.UseCase;
 import aisafe.aircrafts.domain.*;
 import aisafe.maintenance.application.dtos.CreateMaintenanceRecordRequest;
@@ -18,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 @UseCase
 public class CreateMaintenanceRecordUseCase {
+    private AircraftHistory history;
     private final MaintenanceRecordRepository recordRepository;
     private final MaintenancePartRepository partRepository;
     private final MaintenanceTemplateRepository templateRepository;
@@ -57,6 +62,10 @@ public class CreateMaintenanceRecordUseCase {
         }
 
         recordRepository.save(record);
+        if (history != null) {
+            history.startStreamIfMissing(aircraft);
+        }
+        recordInStream(record, AircraftEventTypes.MAINTENANCE_RECORDED);
 
         if (eventPublisher != null) {
             MaintenanceScheduledEvent event = new MaintenanceScheduledEvent(
@@ -80,5 +89,19 @@ public class CreateMaintenanceRecordUseCase {
                 record.getComponents().stream().map(Enum::name).collect(Collectors.toSet()),
                 record.getCost()
         );
+    }
+
+    @Autowired(required = false)
+    public void setHistory(AircraftHistory history) {
+        this.history = history;
+    }
+
+    private void recordInStream(MaintenanceRecord record, String eventType) {
+        if (history != null) {
+            history.recordMaintenanceChange(record.getAircraftRegistration().getNumber(), eventType,
+                    new MaintenanceEventPayload(record.getRecordId().toString(), record.getStatus().name(),
+                            record.getStartDate() != null ? record.getStartDate().toString() : null,
+                            record.getExpectedDuration(), record.getDescription()));
+        }
     }
 }

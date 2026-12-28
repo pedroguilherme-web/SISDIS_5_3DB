@@ -1,6 +1,9 @@
 package aisafe.aircrafts.eventsourcing;
 
 import aisafe.aircrafts.domain.Aircraft;
+import aisafe.aircrafts.domain.AircraftRepository;
+import aisafe.aircrafts.domain.AircraftStatus;
+import aisafe.aircrafts.domain.RegistrationNumber;
 import org.slf4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.LoggerFactory;
@@ -26,6 +29,7 @@ public class AircraftHistory {
 
     private final AircraftEventStore eventStore;
     private final AircraftEventUpcasters upcasters;
+    private AircraftRepository aircraftRepository;
 
     @Autowired
     public AircraftHistory(AircraftEventStore eventStore, AircraftEventUpcasters upcasters) {
@@ -41,8 +45,49 @@ public class AircraftHistory {
         append(AircraftEventTypes.AIRCRAFT_REGISTERED, AircraftState.from(aircraft));
     }
 
+    @Autowired(required = false)
+    public void setAircraftRepository(AircraftRepository aircraftRepository) {
+        this.aircraftRepository = aircraftRepository;
+    }
+
     public void recordUpdate(Aircraft aircraft) {
         append(AircraftEventTypes.AIRCRAFT_UPDATED, AircraftState.from(aircraft));
+    }
+
+    /**
+     * Change of the aircraft details. A change to INACTIVE is recorded as AircraftGrounded and a change
+     * from INACTIVE back to service as AircraftReturnedToService (INACTIVE is the grounded state of the
+     * domain); other changes are AircraftUpdated. The payload is always the full new state.
+     */
+    public void recordChange(Aircraft aircraft, AircraftStatus previousStatus) {
+        AircraftStatus now = aircraft.getStatus();
+        String type = AircraftEventTypes.AIRCRAFT_UPDATED;
+        if (now == AircraftStatus.INACTIVE && previousStatus != AircraftStatus.INACTIVE) {
+            type = AircraftEventTypes.AIRCRAFT_GROUNDED;
+        } else if (previousStatus == AircraftStatus.INACTIVE && now != AircraftStatus.INACTIVE) {
+            type = AircraftEventTypes.AIRCRAFT_RETURNED_TO_SERVICE;
+        }
+        append(type, AircraftState.from(aircraft));
+    }
+
+    /** The aircraft was removed from the fleet. The stream is kept: it is the audit trail. */
+    public void recordRemoval(Aircraft aircraft) {
+        startStreamIfMissing(aircraft);
+        AircraftState last = AircraftState.from(aircraft);
+        append(AircraftEventTypes.AIRCRAFT_REMOVED, new AircraftState(last.registrationNumber(), last.modelName(),
+                AircraftState.REMOVED, last.manufacturingDate(), last.seatCapacity(), last.range(), last.features()));
+    }
+
+    /**
+     * Maintenance event of the aircraft (MaintenanceRecorded, MaintenanceCompleted or MaintenanceCanceled).
+     * Aircraft created before event sourcing get their registration event first.
+     */
+    public void recordMaintenanceChange(String registrationNumber, String eventType, MaintenanceEventPayload payload) {
+        if (eventStore.getCurrentVersion(registrationNumber) == 0 && aircraftRepository != null) {
+            aircraftRepository.findByRegistrationNumber(new RegistrationNumber(registrationNumber))
+                    .ifPresent(this::recordRegistration);
+        }
+        appendNonStateEvent(registrationNumber, eventType, payload, null, eventStore.getCurrentVersion(registrationNumber));
     }
 
     /**
@@ -180,7 +225,9 @@ public class AircraftHistory {
 
     private AircraftState apply(AircraftState state, StoredAircraftEvent event) {
         return switch (event.getEventType()) {
-            case AircraftEventTypes.AIRCRAFT_REGISTERED, AircraftEventTypes.AIRCRAFT_UPDATED ->
+            case AircraftEventTypes.AIRCRAFT_REGISTERED, AircraftEventTypes.AIRCRAFT_UPDATED,
+                 AircraftEventTypes.AIRCRAFT_STATUS_CHANGED, AircraftEventTypes.AIRCRAFT_GROUNDED,
+                 AircraftEventTypes.AIRCRAFT_RETURNED_TO_SERVICE, AircraftEventTypes.AIRCRAFT_REMOVED ->
                     eventStore.treeToValue(currentPayload(event), AircraftState.class);
             default -> state;
         };
