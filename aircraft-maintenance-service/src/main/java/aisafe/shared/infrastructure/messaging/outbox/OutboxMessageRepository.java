@@ -16,6 +16,10 @@ public interface OutboxMessageRepository extends JpaRepository<OutboxMessage, Lo
 
     List<OutboxMessage> findTop100BySourceInstanceAndPublishedAtIsNullOrderBySequenceNumberAsc(String sourceInstance);
 
+    /** Events of other replicas still not published long after they were written (the replica stopped). */
+    List<OutboxMessage> findTop100BySourceInstanceNotAndPublishedAtIsNullAndCreatedAtBeforeOrderBySequenceNumberAsc(
+            String sourceInstance, java.time.Instant createdBefore);
+
     long countByPublishedAtIsNull();
 
     @Modifying

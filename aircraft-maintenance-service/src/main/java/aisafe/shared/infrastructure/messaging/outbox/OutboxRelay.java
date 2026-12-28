@@ -38,6 +38,7 @@ public class OutboxRelay {
     private final String instanceId;
     private final ReentrantLock running = new ReentrantLock();
     private volatile boolean brokerDown;
+    private Duration orphanAfter = Duration.ofSeconds(30);
 
     public OutboxRelay(OutboxMessageRepository outbox,
                        RabbitTemplate rabbitTemplate,
@@ -72,10 +73,39 @@ public class OutboxRelay {
                     published++;
                 }
             } while (pending.size() == 100);
-            return published;
+            return published + publishOrphans();
         } finally {
             running.unlock();
         }
+    }
+
+    /**
+     * In Kubernetes a pod can stop (scale down, crash) with events still in the outbox. Rows of another
+     * replica that are older than {@code aisafe.outbox.orphan-after} are published by this one. If both
+     * publish the same row the consumers see a duplicate, which they ignore (idempotent projections).
+     */
+    private int publishOrphans() {
+        List<OutboxMessage> orphans = transactions.execute(status -> outbox
+                .findTop100BySourceInstanceNotAndPublishedAtIsNullAndCreatedAtBeforeOrderBySequenceNumberAsc(
+                        instanceId, java.time.Instant.now().minus(orphanAfter)));
+        int published = 0;
+        if (orphans != null) {
+            for (OutboxMessage message : orphans) {
+                if (!publish(message)) {
+                    break;
+                }
+                published++;
+            }
+            if (published > 0) {
+                log.info("Outbox: published {} events left by another replica", published);
+            }
+        }
+        return published;
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${aisafe.outbox.orphan-after:PT30S}")
+    public void setOrphanAfter(Duration orphanAfter) {
+        this.orphanAfter = orphanAfter;
     }
 
     private boolean publish(OutboxMessage message) {
