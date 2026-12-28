@@ -24,8 +24,11 @@ public class FlightServiceHttpClient implements FlightServiceClient {
     @org.springframework.beans.factory.annotation.Autowired
     public FlightServiceHttpClient(@Value("${services.flights.url}") String baseUrl,
                                    OutboundResilience resilience,
-                                   org.springframework.http.client.ClientHttpRequestFactory outboundRequestFactory) {
-        this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(outboundRequestFactory).build();
+                                   org.springframework.http.client.ClientHttpRequestFactory outboundRequestFactory,
+                                   aisafe.security.infrastructure.ServiceTokenProvider serviceTokens) {
+        // Service-to-service call on this service's own behalf: client-credentials token (A3 WP4, ADR-005)
+        this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(outboundRequestFactory)
+                .requestInterceptor(serviceTokens.interceptor()).build();
         this.resilience = resilience;
     }
 

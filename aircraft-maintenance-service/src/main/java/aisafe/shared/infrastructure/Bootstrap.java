@@ -87,6 +87,10 @@ public class Bootstrap implements ApplicationRunner {
             userRepository.save(new User("atcc", passwordEncoder.encode("atcc123"), Role.ATCC));
             userRepository.save(new User("technician", passwordEncoder.encode("technician123"), Role.MAINTENANCE_TECHNICIAN));
             userRepository.save(new User("supervisor", passwordEncoder.encode("supervisor123"), Role.MAINTENANCE_SUPERVISOR));
+            // A3 roles, for the legacy login (with Keycloak the users and roles live in the realm)
+            userRepository.save(new User("planner", passwordEncoder.encode("planner123"), Role.FLIGHT_PLANNER));
+            userRepository.save(new User("engineer", passwordEncoder.encode("engineer123"), Role.MAINTENANCE_ENGINEER));
+            userRepository.save(new User("auditor", passwordEncoder.encode("auditor123"), Role.AUDITOR));
         }
 
         // Bootstrap aircraft models

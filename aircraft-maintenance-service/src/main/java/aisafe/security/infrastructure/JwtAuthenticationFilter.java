@@ -27,6 +27,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         this.jwtService = jwtService;
     }
 
+    /** With OAuth2 (Keycloak) the resource server validates the tokens, not this filter. */
+    @org.springframework.beans.factory.annotation.Value("${aisafe.security.oauth2.enabled:false}")
+    private boolean oauth2Enabled;
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return oauth2Enabled;
+    }
+
     /**
      * Intercepts the HTTP request to check for a valid JWT token in the Authorization header.
      * @param request the incoming HTTP request
