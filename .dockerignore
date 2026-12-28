@@ -1,0 +1,7 @@
+**/target
+**/data
+**/node_modules
+.git
+.idea
+pki-out
+*.zip
