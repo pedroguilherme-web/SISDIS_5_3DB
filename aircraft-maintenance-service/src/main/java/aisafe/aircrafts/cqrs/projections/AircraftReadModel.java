@@ -57,6 +57,10 @@ public class AircraftReadModel {
     @Column(name = "last_updated")
     private Instant lastUpdated = Instant.now();
 
+    /** Last version of the aircraft event stream applied by the event store projection (0 = none). */
+    @Column(name = "stream_version")
+    private Long streamVersion = 0L;
+
     /** Ids of the maintenance records still pending. The count is its size, so a repeated event changes nothing. */
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "aircraft_read_model_pending", joinColumns = @JoinColumn(name = "registration_number"))

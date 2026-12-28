@@ -124,6 +124,12 @@ public class AircraftEventStore {
         return eventRepository.findAllByOrderByOccurredAtAscVersionAsc();
     }
 
+    /** Events of all streams that happened at or after the instant, oldest first (at most 500). */
+    @Transactional(readOnly = true)
+    public List<StoredAircraftEvent> loadAllEventsFrom(Instant from) {
+        return eventRepository.findTop500ByOccurredAtGreaterThanEqualOrderByOccurredAtAscVersionAsc(from);
+    }
+
     @Transactional(readOnly = true)
     public long getCurrentVersion(String streamId) {
         return eventRepository.findTopByStreamIdOrderByVersionDesc(streamId)

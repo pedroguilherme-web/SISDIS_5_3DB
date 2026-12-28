@@ -22,4 +22,6 @@ public interface StoredAircraftEventRepository extends JpaRepository<StoredAircr
     Optional<StoredAircraftEvent> findTopByStreamIdOrderByVersionDesc(String streamId);
 
     List<StoredAircraftEvent> findAllByOrderByOccurredAtAscVersionAsc();
+
+    List<StoredAircraftEvent> findTop500ByOccurredAtGreaterThanEqualOrderByOccurredAtAscVersionAsc(Instant from);
 }

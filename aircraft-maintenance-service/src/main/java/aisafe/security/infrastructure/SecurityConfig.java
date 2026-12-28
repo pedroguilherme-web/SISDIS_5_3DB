@@ -53,6 +53,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/**").permitAll()
                         .requestMatchers("/api/v2/fleet/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN") // A3 WP3 - dead letter queues
+                        .requestMatchers("/api/v3/admin/**").hasRole("ADMIN") // A3 WP1 - projection rebuild
                         // WP #1A/1B - Aircraft
                         .requestMatchers(HttpMethod.POST, "/api/aircrafts").hasRole("ATCC") // US102
                         .requestMatchers(HttpMethod.GET, "/api/aircrafts/search").hasRole("ATCC") // US104 (includes US224)
