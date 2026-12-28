@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import aisafe.shared.infrastructure.resilience.OutboundResilience;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -16,91 +17,80 @@ import java.util.List;
 public class FlightServiceHttpClient implements FlightServiceClient {
 
     private static final Logger log = LoggerFactory.getLogger(FlightServiceHttpClient.class);
+    static final String DEPENDENCY = "flight-operations";
     private final RestClient restClient;
+    private final OutboundResilience resilience;
 
-    public FlightServiceHttpClient(@Value("${services.flights.url}") String baseUrl) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public FlightServiceHttpClient(@Value("${services.flights.url}") String baseUrl,
+                                   OutboundResilience resilience,
+                                   org.springframework.http.client.ClientHttpRequestFactory outboundRequestFactory) {
+        this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(outboundRequestFactory).build();
+        this.resilience = resilience;
+    }
+
+    public FlightServiceHttpClient(String baseUrl) {
         this.restClient = RestClient.create(baseUrl);
+        this.resilience = new OutboundResilience(aisafe.shared.infrastructure.resilience.ResilienceProperties.defaults(),
+                new org.springframework.beans.factory.support.StaticListableBeanFactory()
+                        .getBeanProvider(io.micrometer.core.instrument.MeterRegistry.class));
     }
 
     @Override
     public Double calculateTotalOperationalHoursByRegistration(RegistrationNumber registrationNumber) {
-        try {
-            return restClient.get()
+        return resilience.call(DEPENDENCY, () -> restClient.get()
                     .uri("/api/flights/aircraft/{reg}/hours", registrationNumber.getNumber())
                     .retrieve()
-                    .body(Double.class);
-        } catch (Exception e) {
-            log.warn("Failed to retrieve total operational hours for aircraft {}: {}", registrationNumber.getNumber(), e.getMessage());
-            return 0.0;
-        }
+                    .body(Double.class), () -> 0.0);
     }
 
     @Override
     public Double calculateOperationalHoursSince(RegistrationNumber registrationNumber, LocalDateTime since) {
-        try {
-            return restClient.get()
+        return resilience.call(DEPENDENCY, () -> restClient.get()
                     .uri(uriBuilder -> uriBuilder
                             .path("/api/flights/aircraft/{reg}/hours-since")
                             .queryParam("since", since.toString())
                             .build(registrationNumber.getNumber()))
                     .retrieve()
-                    .body(Double.class);
-        } catch (Exception e) {
-            log.warn("Failed to retrieve operational hours since {} for aircraft {}: {}", since, registrationNumber.getNumber(), e.getMessage());
-            return 0.0;
-        }
+                    .body(Double.class), () -> 0.0);
     }
 
     @Override
     public boolean existsByAircraftRegistration(RegistrationNumber registrationNumber) {
-        try {
-            Boolean exists = restClient.get()
-                    .uri("/api/flights/aircraft/{reg}/exists", registrationNumber.getNumber())
-                    .retrieve()
-                    .body(Boolean.class);
-            return Boolean.TRUE.equals(exists);
-        } catch (Exception e) {
-            log.warn("Failed to check if flights exist for aircraft {}: {}", registrationNumber.getNumber(), e.getMessage());
-            return false;
-        }
+        return resilience.call(DEPENDENCY, () -> {
+                Boolean exists = restClient.get()
+                        .uri("/api/flights/aircraft/{reg}/exists", registrationNumber.getNumber())
+                        .retrieve()
+                        .body(Boolean.class);
+                return Boolean.TRUE.equals(exists);
+        }, () -> {
+            // Not knowing whether the aircraft has flights is not a reason to allow deleting it.
+            throw new aisafe.shared.domain.DependencyUnavailableException(
+                    "Flight Operations is unavailable: cannot check the flights of the aircraft. Try again later.");
+        });
     }
 
     @Override
     public List<TopModelFlightData> findTopModelsByFlightHours(int limit) {
-        try {
-            return restClient.get()
+        return resilience.call(DEPENDENCY, () -> restClient.get()
                     .uri("/api/flights/top-models/hours?limit={limit}", limit)
                     .retrieve()
-                    .body(new ParameterizedTypeReference<List<TopModelFlightData>>() {});
-        } catch (Exception e) {
-            log.warn("Failed to retrieve top models by flight hours: {}", e.getMessage());
-            return Collections.emptyList();
-        }
+                    .body(new ParameterizedTypeReference<List<TopModelFlightData>>() {}), () -> Collections.emptyList());
     }
 
     @Override
     public List<TopModelFlightData> findTopModelsByAssignments(int limit) {
-        try {
-            return restClient.get()
+        return resilience.call(DEPENDENCY, () -> restClient.get()
                     .uri("/api/flights/top-models/assignments?limit={limit}", limit)
                     .retrieve()
-                    .body(new ParameterizedTypeReference<List<TopModelFlightData>>() {});
-        } catch (Exception e) {
-            log.warn("Failed to retrieve top models by assignments: {}", e.getMessage());
-            return Collections.emptyList();
-        }
+                    .body(new ParameterizedTypeReference<List<TopModelFlightData>>() {}), () -> Collections.emptyList());
     }
 
     @Override
     public List<FlightTimelineData> findFlightTimelineByRegistration(RegistrationNumber registrationNumber) {
-        try {
-            return restClient.get()
+        return resilience.call(DEPENDENCY, () -> restClient.get()
                     .uri("/api/flights/aircraft/{reg}/timeline", registrationNumber.getNumber())
                     .retrieve()
-                    .body(new ParameterizedTypeReference<List<FlightTimelineData>>() {});
-        } catch (Exception e) {
-            log.warn("Failed to retrieve flight timeline for aircraft {}: {}", registrationNumber.getNumber(), e.getMessage());
-            return Collections.emptyList();
-        }
+                    .body(new ParameterizedTypeReference<List<FlightTimelineData>>() {}), () -> Collections.emptyList());
     }
 }
