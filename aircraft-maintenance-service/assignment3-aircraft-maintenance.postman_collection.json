@@ -1339,8 +1339,19 @@
                             "pm.test('Status code is 200', function () {",
                             "    pm.response.to.have.status(200);",
                             "});",
-                            "var dlq = pm.response.json().find(function (q) { return q.queue === 'aisafe.saga.t3.aircraft-maintenance.dlq'; });",
-                            "pm.test('Invalid command is in the T3 dead letter queue', function () { pm.expect(dlq.messageCount).to.be.above(0); });"
+                            "// the listener rejects the message after the retries; poll the DLQ for up to 15 s",
+                            "var url = pm.request.url.toString(), auth = pm.request.headers.get('Authorization');",
+                            "function count(json) { var q = json.find(function (x) { return x.queue === 'aisafe.saga.t3.aircraft-maintenance.dlq'; }); return q ? q.messageCount : 0; }",
+                            "function check(left, json) {",
+                            "    if (count(json) > 0 || left === 0) {",
+                            "        pm.test('Invalid command is in the T3 dead letter queue', function () { pm.expect(count(json)).to.be.above(0); });",
+                            "        return;",
+                            "    }",
+                            "    setTimeout(function () {",
+                            "        pm.sendRequest({url: url, method: 'GET', header: {Authorization: auth}}, function (err, res) { check(left - 1, res.json()); });",
+                            "    }, 1000);",
+                            "}",
+                            "check(15, pm.response.json());"
                         ],
                         "type": "text/javascript"
                     }
