@@ -31,7 +31,7 @@ kubectl -n "$NS" rollout status deployment/keycloak --timeout=300s
 
 # image built inside minikube, so no registry is needed (in CI the image comes from GHCR)
 if command -v minikube >/dev/null && minikube status >/dev/null 2>&1; then
-  eval "$(minikube docker-env)"
+  eval "$(minikube docker-env --shell bash)"
 fi
 docker build -f aircraft-maintenance-service/Dockerfile -t aisafe/aircraft-maintenance:assignment3 .
 
