@@ -1028,7 +1028,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance1_url}}/api/v2/fleet",
                             "host": [
@@ -1065,7 +1071,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance1_url}}/api/v2/fleet/CS-TKA",
                             "host": [
@@ -1149,7 +1161,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance1_url}}/api/v2/fleet/CS-TKA",
                             "host": [
@@ -1196,7 +1214,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance2_url}}/api/v2/fleet/CS-TKA",
                             "host": [
@@ -1243,7 +1267,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance3_url}}/api/v2/fleet/CS-TKA",
                             "host": [
@@ -1275,7 +1305,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance1_url}}/api/v2/fleet/UNKNOWN-PLANE-999",
                             "host": [
@@ -1403,7 +1439,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance1_url}}/api/v2/fleet/CS-TKA",
                             "host": [
@@ -1517,7 +1559,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance2_url}}/api/v2/fleet/CS-TKA",
                             "host": [
@@ -1554,7 +1602,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance3_url}}/api/v2/fleet/CS-TKA",
                             "host": [
@@ -1801,7 +1855,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance2_url}}/api/v2/fleet/CS-TKA",
                             "host": [
@@ -1959,7 +2019,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance3_url}}/api/v2/fleet/CS-TKA",
                             "host": [
@@ -2102,7 +2168,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance2_url}}/api/v2/fleet/CS-TKA",
                             "host": [
@@ -2321,7 +2393,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance1_url}}/api/v2/fleet/CS-TKB",
                             "host": [
@@ -2357,7 +2435,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance3_url}}/api/v2/fleet/CS-TKB",
                             "host": [
@@ -2449,7 +2533,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance1_url}}/api/v2/fleet/CS-TKB",
                             "host": [
@@ -2485,7 +2575,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance2_url}}/api/v2/fleet/CS-TKB",
                             "host": [
@@ -2577,7 +2673,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance1_url}}/api/v2/fleet/CS-TKC",
                             "host": [
@@ -2613,7 +2715,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance3_url}}/api/v2/fleet/CS-TKC",
                             "host": [
@@ -2705,7 +2813,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance2_url}}/api/v2/fleet/CS-TKC",
                             "host": [
@@ -2808,7 +2922,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance1_url}}/api/v2/fleet/{{rmq_reg}}",
                             "host": [
@@ -2844,7 +2964,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance3_url}}/api/v2/fleet/{{rmq_reg}}",
                             "host": [
@@ -2923,7 +3049,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance1_url}}/api/v2/fleet/{{rmq_reg}}",
                             "host": [
@@ -2955,7 +3087,13 @@
                     ],
                     "request": {
                         "method": "GET",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{jwt_token}}",
+                                "type": "text"
+                            }
+                        ],
                         "url": {
                             "raw": "{{instance3_url}}/api/v2/fleet/{{rmq_reg}}",
                             "host": [

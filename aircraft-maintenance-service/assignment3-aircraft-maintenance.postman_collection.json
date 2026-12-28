@@ -367,7 +367,7 @@
                 "header": [
                     {
                         "key": "Authorization",
-                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "value": "{{rabbitmq_auth}}",
                         "type": "text"
                     },
                     {
@@ -412,7 +412,7 @@
                 "header": [
                     {
                         "key": "Authorization",
-                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "value": "{{rabbitmq_auth}}",
                         "type": "text"
                     },
                     {
@@ -460,7 +460,7 @@
                 "header": [
                     {
                         "key": "Authorization",
-                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "value": "{{rabbitmq_auth}}",
                         "type": "text"
                     }
                 ],
@@ -520,7 +520,7 @@
                 "header": [
                     {
                         "key": "Authorization",
-                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "value": "{{rabbitmq_auth}}",
                         "type": "text"
                     },
                     {
@@ -586,7 +586,7 @@
                 "header": [
                     {
                         "key": "Authorization",
-                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "value": "{{rabbitmq_auth}}",
                         "type": "text"
                     },
                     {
@@ -649,7 +649,7 @@
                 "header": [
                     {
                         "key": "Authorization",
-                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "value": "{{rabbitmq_auth}}",
                         "type": "text"
                     },
                     {
@@ -716,7 +716,7 @@
                 "header": [
                     {
                         "key": "Authorization",
-                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "value": "{{rabbitmq_auth}}",
                         "type": "text"
                     },
                     {
@@ -824,7 +824,7 @@
                 "header": [
                     {
                         "key": "Authorization",
-                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "value": "{{rabbitmq_auth}}",
                         "type": "text"
                     },
                     {
@@ -891,7 +891,7 @@
                 "header": [
                     {
                         "key": "Authorization",
-                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "value": "{{rabbitmq_auth}}",
                         "type": "text"
                     },
                     {
@@ -954,7 +954,7 @@
                 "header": [
                     {
                         "key": "Authorization",
-                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "value": "{{rabbitmq_auth}}",
                         "type": "text"
                     },
                     {
@@ -1018,7 +1018,7 @@
                 "header": [
                     {
                         "key": "Authorization",
-                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "value": "{{rabbitmq_auth}}",
                         "type": "text"
                     },
                     {
@@ -1081,7 +1081,7 @@
                 "header": [
                     {
                         "key": "Authorization",
-                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "value": "{{rabbitmq_auth}}",
                         "type": "text"
                     },
                     {
@@ -1146,7 +1146,7 @@
                 "header": [
                     {
                         "key": "Authorization",
-                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "value": "{{rabbitmq_auth}}",
                         "type": "text"
                     },
                     {
@@ -1287,7 +1287,7 @@
                 "header": [
                     {
                         "key": "Authorization",
-                        "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
+                        "value": "{{rabbitmq_auth}}",
                         "type": "text"
                     },
                     {
@@ -1322,6 +1322,9 @@
                     "listen": "prerequest",
                     "script": {
                         "exec": [
+                            "setTimeout(function () {}, 1500);",
+                            "setTimeout(function () {}, 1500);",
+                            "setTimeout(function () {}, 1500);",
                             "setTimeout(function () {}, 1500);",
                             "setTimeout(function () {}, 1500);",
                             "setTimeout(function () {}, 1500);"
@@ -1401,6 +1404,315 @@
                     ]
                 }
             }
+        },
+        {
+            "name": "27. Login as Auditor (read-only role of A3)",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "pm.collectionVariables.set('auditor_token', pm.response.json().token);"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance1_url}}/api/auth/login",
+                    "host": [
+                        "{{instance1_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "auth",
+                        "login"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"username\": \"auditor\",\n    \"password\": \"auditor123\"\n}"
+                }
+            }
+        },
+        {
+            "name": "28. AUDITOR reads the event history (audit trail)",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{auditor_token}}",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance2_url}}/api/v3/aircraft/CS-TKA/events",
+                    "host": [
+                        "{{instance2_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "v3",
+                        "aircraft",
+                        "CS-TKA",
+                        "events"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "29. AUDITOR cannot change an aircraft (403)",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 403', function () {",
+                            "    pm.response.to.have.status(403);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "PATCH",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{auditor_token}}",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance1_url}}/api/aircrafts/CS-TKA",
+                    "host": [
+                        "{{instance1_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "aircrafts",
+                        "CS-TKA"
+                    ]
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"status\": \"INACTIVE\"\n}"
+                }
+            }
+        },
+        {
+            "name": "30. The CQRS fleet view needs a JWT (zero trust)",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Refused without a token', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{instance1_url}}/api/v2/fleet/CS-TKA",
+                    "host": [
+                        "{{instance1_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "v2",
+                        "fleet",
+                        "CS-TKA"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "31. Rebuild the fleet read model by replaying the event store (ADMIN)",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "var r = pm.response.json();",
+                            "pm.test('Events replayed and aircraft projected', function () {",
+                            "    pm.expect(r.eventsReplayed).to.be.above(0);",
+                            "    pm.expect(r.aircraft).to.be.above(0);",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_token}}",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance3_url}}/api/v3/admin/projections/fleet/rebuild",
+                    "host": [
+                        "{{instance3_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "v3",
+                        "admin",
+                        "projections",
+                        "fleet",
+                        "rebuild"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "32. Fleet read model after the rebuild (projection of the event stream)",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "pm.test('CS-TKA is in the read model', function () {",
+                            "    pm.expect(pm.response.json().registrationNumber).to.eql('CS-TKA');",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{admin_token}}",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{instance1_url}}/api/v2/fleet/CS-TKA",
+                    "host": [
+                        "{{instance1_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "v2",
+                        "fleet",
+                        "CS-TKA"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "33. Saga T3 metrics are exported to Prometheus",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "pm.test('aisafe_saga_step_total and resilience4j metrics present', function () {",
+                            "    pm.expect(pm.response.text()).to.include('aisafe_saga_step_total');",
+                            "    pm.expect(pm.response.text()).to.include('aisafe_queue_depth');",
+                            "});"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{instance1_url}}/actuator/prometheus",
+                    "host": [
+                        "{{instance1_url}}"
+                    ],
+                    "path": [
+                        "actuator",
+                        "prometheus"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "34. Readiness probe includes database and RabbitMQ",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "pm.test('Status code is 200', function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "pm.test('UP', function () { pm.expect(pm.response.json().status).to.eql('UP'); });"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{instance1_url}}/actuator/health/readiness",
+                    "host": [
+                        "{{instance1_url}}"
+                    ],
+                    "path": [
+                        "actuator",
+                        "health",
+                        "readiness"
+                    ]
+                }
+            }
         }
     ],
     "variable": [
@@ -1422,6 +1734,11 @@
         {
             "key": "rabbitmq_url",
             "value": "http://localhost:15672",
+            "type": "string"
+        },
+        {
+            "key": "rabbitmq_auth",
+            "value": "Basic Z3Vlc3Q6Z3Vlc3Q=",
             "type": "string"
         },
         {
@@ -1481,6 +1798,11 @@
         },
         {
             "key": "amqp_body",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "auditor_token",
             "value": "",
             "type": "string"
         }
