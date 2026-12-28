@@ -130,3 +130,24 @@ Create or update an airport, wait briefly for the event to be consumed, and
 query `GET /api/v2/airports?name=LIS` with a valid JWT. A broker outage does not
 block the command endpoint, but the read model will remain temporarily stale
 until the event is redelivered; this is eventual consistency.
+
+## Assignment 3
+
+| Requisito | Onde |
+|---|---|
+| SFO Saga passo T2 (rota, aeroportos, certificação, regra R2, slot por hora) com compensação e idempotência | `saga/`, `docs/assignment3-f0-gaum.md` |
+| Contrato D1 (respostas T2) e par HTTP Flight Operations -> Airports & Routes (Pact) | `src/test/resources/pacts/`, `T2MessagePactProviderTest`, `HttpProviderPactTest` |
+| Experiência F0 (2 s de latência) | `AISAFE_FAULT_LATENCY_MS`, `FaultInjectionLatencyInterceptor` |
+| Logs JSON com traceId e sagaId, Prometheus, readiness com DB e RabbitMQ | `logback-spring.xml`, `application.properties` (management) |
+| OAuth2 resource server (Keycloak), papéis ADMIN / FLIGHT_PLANNER / MAINTENANCE_ENGINEER / AUDITOR | `OAuth2ResourceServerConfig` (`OAUTH2_ENABLED=true`, `JWT_ISSUER_URI`, `JWT_AUDIENCE`) |
+| mTLS e TLS do RabbitMQ | perfil `tls` (certificados da CA do grupo, `scripts/pki/create-pki.sh`) |
+| PostgreSQL + Flyway, Kubernetes, imagem Docker não-root, catálogo e OpenAPI | perfil `k8s`, `k8s/`, `Dockerfile`, `catalog-info.yaml`, `src/main/resources/openapi.yaml` |
+
+Variáveis obrigatórias (sem segredos no Git): `JWT_SECRET`, `P2P_JWT_SECRET`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`
+(e `BOOTSTRAP_ADMIN_USERNAME` / `BOOTSTRAP_ADMIN_PASSWORD` para o admin local).
+
+Integração com o Aircraft & Maintenance:
+* o valor da regra R2 (`minimumRunwayLengthMeters`) vem do modelo do avião: `GET /api/aircraftModels/{name}` (campo
+  `minimumRunwayLengthMeters`) ou gRPC `aisafe.aircraft.v1.AircraftCatalog/GetAircraftModel` (porta 9091);
+* com OAuth2 ativo no Aircraft & Maintenance, `HttpAircraftsServiceClient` tem de enviar um token client-credentials
+  (cliente `airports-routes-service` do realm `aisafe`); no modo local (legacy) o pedido continua sem token.
