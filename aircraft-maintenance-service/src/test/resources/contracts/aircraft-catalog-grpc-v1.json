@@ -1,0 +1,36 @@
+{
+  "consumer": "flight-operations-service (SFO orchestrator) and airports-routes-service",
+  "provider": "aircraft-maintenance-service",
+  "service": "aisafe.aircraft.v1.AircraftCatalog",
+  "messages": {
+    "GetAircraftModelRequest": {"model_name": [1, "STRING"]},
+    "AircraftModelReply": {
+      "model_name": [1, "STRING"],
+      "manufacturer": [2, "STRING"],
+      "max_range_km": [3, "DOUBLE"],
+      "maximum_seating_capacity": [4, "INT32"],
+      "minimum_runway_length_meters": [5, "INT32"]
+    },
+    "GetAircraftRequest": {"registration_number": [1, "STRING"]},
+    "AircraftReply": {
+      "registration_number": [1, "STRING"],
+      "status": [2, "STRING"],
+      "seat_capacity": [3, "INT32"],
+      "model": [4, "MESSAGE"]
+    }
+  },
+  "methods": {
+    "GetAircraftModel": ["GetAircraftModelRequest", "AircraftModelReply"],
+    "GetAircraft": ["GetAircraftRequest", "AircraftReply"]
+  },
+  "interactions": [
+    {"description": "model used by the SFO saga for rule R2", "method": "GetAircraftModel",
+     "request": {"model_name": "Airbus A320neo"},
+     "response": {"model_name": "Airbus A320neo", "minimum_runway_length_meters": 1950}},
+    {"description": "unknown model", "method": "GetAircraftModel",
+     "request": {"model_name": "Concorde"}, "status": "NOT_FOUND"},
+    {"description": "aircraft with its model", "method": "GetAircraft",
+     "request": {"registration_number": "CS-TKA"},
+     "response": {"registration_number": "CS-TKA", "status": "AVAILABLE", "model.minimum_runway_length_meters": 1950}}
+  ]
+}
