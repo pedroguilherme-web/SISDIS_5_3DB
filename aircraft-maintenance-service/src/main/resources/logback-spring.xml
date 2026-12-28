@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
+  service and instance (springProperty, context scope) are added to every entry.
   A3 WP2: structured JSON logs (one JSON object per line) for Loki/Fluent Bit. Every entry has the
   trace id and the saga id (MDC), so a whole SFO Saga can be found in the logs by its sagaId.
   Run with the profile "plain-logs" to get readable lines in the IDE.
@@ -15,7 +16,6 @@
                 <includeMdcKeyName>spanId</includeMdcKeyName>
                 <includeMdcKeyName>trace_id</includeMdcKeyName>
                 <includeMdcKeyName>sagaId</includeMdcKeyName>
-                <customFields>{"service":"${service}","instance":"${instance}"}</customFields>
             </encoder>
         </appender>
         <root level="${LOG_LEVEL:-INFO}">
