@@ -20,6 +20,12 @@ public class FlightServiceHttpClient implements FlightServiceClient {
     static final String DEPENDENCY = "flight-operations";
     private final RestClient restClient;
     private final OutboundResilience resilience;
+    private boolean allowWhenFlightsUnknown;
+
+    @org.springframework.beans.factory.annotation.Value("${aisafe.resilience.allow-delete-when-flights-unknown:false}")
+    public void setAllowWhenFlightsUnknown(boolean allow) {
+        this.allowWhenFlightsUnknown = allow;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
     public FlightServiceHttpClient(@Value("${services.flights.url}") String baseUrl,
@@ -67,7 +73,12 @@ public class FlightServiceHttpClient implements FlightServiceClient {
                         .body(Boolean.class);
                 return Boolean.TRUE.equals(exists);
         }, () -> {
-            // Not knowing whether the aircraft has flights is not a reason to allow deleting it.
+            // Not knowing whether the aircraft has flights is not a reason to allow deleting it (fail closed).
+            // The local demo without Flight Operations (instance profiles) keeps the A2 behaviour: allow.
+            if (allowWhenFlightsUnknown) {
+                log.warn("Flight Operations unavailable: assuming {} has no flights (local demo mode)", registrationNumber.getNumber());
+                return false;
+            }
             throw new aisafe.shared.domain.DependencyUnavailableException(
                     "Flight Operations is unavailable: cannot check the flights of the aircraft. Try again later.");
         });
