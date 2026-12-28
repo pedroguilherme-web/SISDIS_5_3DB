@@ -37,6 +37,7 @@ public class SagaT3AmqpListener {
     private final RabbitTemplate rabbitTemplate;
     private final String exchange;
     private final String responseRoutingKey;
+    private aisafe.saga.infrastructure.observability.SagaT3Metrics metrics;
     private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules()
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
@@ -51,6 +52,11 @@ public class SagaT3AmqpListener {
         this.responseRoutingKey = responseRoutingKey;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setMetrics(aisafe.saga.infrastructure.observability.SagaT3Metrics metrics) {
+        this.metrics = metrics;
+    }
+
     @RabbitListener(queues = "${aisafe.messaging.saga.t3-command-queue:aisafe.saga.t3.aircraft-maintenance}")
     public void onCommand(Message message) {
         T3Command command = read(message, T3Command.class);
@@ -58,7 +64,9 @@ public class SagaT3AmqpListener {
         try {
             MDC.put("traceId", traceId);
             MDC.put("sagaId", command.sagaId() == null ? "" : command.sagaId());
+            long start = System.nanoTime();
             T3Response response = processSafely(() -> service.process(command, traceId));
+            measure("command", start, response);
             reply(response, command.sagaId(), command.messageId(), traceId);
         } finally {
             MDC.clear();
@@ -72,11 +80,20 @@ public class SagaT3AmqpListener {
         try {
             MDC.put("traceId", traceId);
             MDC.put("sagaId", compensation.sagaId() == null ? "" : compensation.sagaId());
+            long start = System.nanoTime();
             T3Response response = processSafely(() -> service.compensate(compensation, traceId));
+            measure("compensation", start, response);
             reply(response, compensation.sagaId(),
                     compensation.correlationId() == null ? compensation.messageId() : compensation.correlationId(), traceId);
         } finally {
             MDC.clear();
+        }
+    }
+
+    private void measure(String kind, long start, T3Response response) {
+        if (metrics != null) {
+            metrics.recordDuration(kind, java.time.Duration.ofNanos(System.nanoTime() - start));
+            metrics.recordOutcome(response.status(), response.reasonCode());
         }
     }
 
