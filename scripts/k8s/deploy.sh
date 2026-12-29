@@ -7,6 +7,7 @@
 # Steps: namespace -> private CA + TLS secrets -> other secrets -> infrastructure (PostgreSQL, RabbitMQ,
 # Keycloak, OTel collector, Jaeger, Prometheus, Grafana, Loki, Fluent Bit) -> image -> service.
 set -euo pipefail
+export MSYS_NO_PATHCONV=1   # Git Bash on Windows: keep "/CN=..." arguments of openssl as they are
 cd "$(dirname "$0")/../.."
 NS=aisafe
 export PKI_PASSWORD="${PKI_PASSWORD:-$(openssl rand -hex 12)}"
@@ -32,7 +33,7 @@ kubectl -n "$NS" rollout status deployment/keycloak --timeout=300s
 
 # image built inside minikube, so no registry is needed (in CI the image comes from GHCR)
 if command -v minikube >/dev/null && minikube status >/dev/null 2>&1; then
-  eval "$(minikube docker-env)"
+  eval "$(minikube docker-env --shell bash)"
 fi
 docker build -f aircraft-maintenance-service/Dockerfile -t aisafe/aircraft-maintenance:assignment3 .
 docker build -f airports-routes-service/Dockerfile -t aisafe/airports-routes:assignment3 .
