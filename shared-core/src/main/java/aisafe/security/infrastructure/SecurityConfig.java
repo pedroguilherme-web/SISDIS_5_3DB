@@ -53,8 +53,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/register").hasRole("ADMIN")
                         .requestMatchers("/api/auth/**").denyAll()
                         .requestMatchers("/error").permitAll()
-                        // Kubernetes probes
-                        .requestMatchers("/actuator/health/liveness", "/actuator/health/readiness").permitAll()
+                        // Kubernetes probes and Prometheus scraping
+                        .requestMatchers("/actuator/health/liveness", "/actuator/health/readiness", "/actuator/prometheus").permitAll()
                         .requestMatchers("/api/users/**").hasRole("ADMIN")
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/docs.html", "/docs/**").permitAll()

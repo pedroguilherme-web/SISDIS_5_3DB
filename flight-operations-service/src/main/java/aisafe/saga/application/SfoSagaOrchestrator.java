@@ -8,6 +8,9 @@ import aisafe.saga.infrastructure.persistence.FlightOperationRepository;
 import aisafe.saga.infrastructure.persistence.SfoSagaJpaEntity;
 import aisafe.saga.infrastructure.persistence.SfoSagaRepository;
 import com.fasterxml.jackson.databind.JsonNode;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,14 +54,17 @@ public class SfoSagaOrchestrator {
     private final SagaCommandSender sender;
     private final AircraftCatalog catalog;
     private final int maxAttempts;
+    private final MeterRegistry meters;
 
     public SfoSagaOrchestrator(SfoSagaRepository sagas, FlightOperationRepository operations, SagaCommandSender sender,
-                               AircraftCatalog catalog, @Value("${aisafe.saga.sfo.max-attempts:5}") int maxAttempts) {
+                               AircraftCatalog catalog, @Value("${aisafe.saga.sfo.max-attempts:5}") int maxAttempts,
+                               MeterRegistry meters) {
         this.sagas = sagas;
         this.operations = operations;
         this.sender = sender;
         this.catalog = catalog;
         this.maxAttempts = maxAttempts;
+        this.meters = meters;
     }
 
     /** Starts the saga: T1 and the T2 command. A second request for the same flight designator returns the first saga. */
@@ -102,6 +109,7 @@ public class SfoSagaOrchestrator {
         log.info("SFO {} T1 done: flight operation {} PENDING", saga.getSagaId(), designator);
 
         sendT2(saga, op);
+        Counter.builder("aisafe.saga.started").tag("saga", "SFO").register(meters).increment();
         return sagas.save(saga);
     }
 
@@ -273,6 +281,16 @@ public class SfoSagaOrchestrator {
         saga.setPendingMessageId(null);
         saga.setPendingSentAt(null);
         saga.setFinishedAt(Instant.now());
+        // WP2 saga metrics: completed / compensated (every rejection compensates at least T1) and duration
+        String outcome = state == SfoSagaState.COMPLETED ? "completed" : "compensated";
+        Counter.builder("aisafe.saga." + outcome).tag("saga", "SFO")
+                .tag("step", saga.getFailedStep() == null ? "none" : saga.getFailedStep())
+                .register(meters).increment();
+        if (saga.getStartedAt() != null) {
+            Timer.builder("aisafe.saga.duration").tag("saga", "SFO").tag("outcome", outcome)
+                    .publishPercentiles(0.5, 0.95, 0.99).register(meters)
+                    .record(Duration.between(saga.getStartedAt(), saga.getFinishedAt()));
+        }
     }
 
     Map<String, Object> t2Command(SfoSagaJpaEntity saga, FlightOperationJpaEntity op, String messageId) {

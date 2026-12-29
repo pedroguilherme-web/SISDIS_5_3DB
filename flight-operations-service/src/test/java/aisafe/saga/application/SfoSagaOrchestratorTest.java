@@ -8,6 +8,7 @@ import aisafe.saga.infrastructure.persistence.SfoSagaJpaEntity;
 import aisafe.saga.infrastructure.persistence.SfoSagaRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,7 @@ class SfoSagaOrchestratorTest {
     private final List<String[]> sent = new ArrayList<>();
     private final List<Map<String, Object>> bodies = new ArrayList<>();
     private SfoSagaOrchestrator orchestrator;
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
 
     @BeforeEach
     void setUp() {
@@ -50,7 +52,7 @@ class SfoSagaOrchestratorTest {
         AircraftCatalog catalog = reg -> "CS-XXX".equals(reg) ? Optional.empty()
                 : Optional.of(new AircraftCatalog.AircraftInfo(reg, "AVAILABLE", "Airbus A320neo", 1950));
         SagaCommandSender sender = (key, body, sagaId, traceId) -> { sent.add(new String[]{key, sagaId}); bodies.add(body); };
-        orchestrator = new SfoSagaOrchestrator(sagas, ops, sender, catalog, 3);
+        orchestrator = new SfoSagaOrchestrator(sagas, ops, sender, catalog, 3, meters);
     }
 
     private SfoSagaJpaEntity start() {
@@ -82,6 +84,9 @@ class SfoSagaOrchestratorTest {
         assertEquals(SfoSagaState.COMPLETED, sagaStore.get(saga.getSagaId()).getState());
         assertEquals(FlightOperationStatus.SCHEDULED, opStore.get("TP1234-20300510").getStatus());
         assertEquals("res-1", sagaStore.get(saga.getSagaId()).getReservationId());
+        assertEquals(1.0, meters.counter("aisafe.saga.started", "saga", "SFO").count());
+        assertEquals(1.0, meters.counter("aisafe.saga.completed", "saga", "SFO", "step", "none").count());
+        assertEquals(1L, meters.timer("aisafe.saga.duration", "saga", "SFO", "outcome", "completed").count());
     }
 
     @Test
@@ -94,6 +99,7 @@ class SfoSagaOrchestratorTest {
         assertEquals("RUNWAY_TOO_SHORT", sagaStore.get(saga.getSagaId()).getReasonCode());
         assertEquals(FlightOperationStatus.REJECTED, opStore.get(saga.getFlightDesignator()).getStatus());
         assertEquals(1, sent.size());
+        assertEquals(1.0, meters.counter("aisafe.saga.compensated", "saga", "SFO", "step", "T2").count());
     }
 
     @Test
