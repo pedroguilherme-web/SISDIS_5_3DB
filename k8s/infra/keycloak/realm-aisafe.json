@@ -18,6 +18,12 @@
       "protocol": "openid-connect",
       "attributes": {"include.in.token.scope": "false"},
       "protocolMappers": [
+        {"name": "realm-roles", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-realm-role-mapper",
+         "config": {"claim.name": "realm_access.roles", "multivalued": "true", "jsonType.label": "String",
+                    "access.token.claim": "true", "id.token.claim": "false", "userinfo.token.claim": "false"}},
+        {"name": "username", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-property-mapper",
+         "config": {"user.attribute": "username", "claim.name": "preferred_username", "jsonType.label": "String",
+                    "access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true"}},
         {"name": "aud-aircraft", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
          "config": {"included.client.audience": "aircraft-maintenance-service", "access.token.claim": "true"}},
         {"name": "aud-airports", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
