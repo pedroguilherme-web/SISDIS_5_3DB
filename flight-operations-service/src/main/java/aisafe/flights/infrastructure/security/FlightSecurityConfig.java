@@ -65,6 +65,9 @@ public class FlightSecurityConfig {
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/flights").access(scheduleFlight)
+                        // A3: SFO Saga (API v3, flight designator)
+                        .requestMatchers(HttpMethod.POST, "/api/v3/flight-operations").access(atcc)
+                        .requestMatchers(HttpMethod.GET, "/api/v3/flight-operations/*").access(operationalRoles)
                         .requestMatchers(HttpMethod.PATCH, "/api/flights/*/status").hasRole("ATCC")
                         .requestMatchers(HttpMethod.GET, INTER_SERVICE_PATHS).access(userOrTrustedService)
 
@@ -81,6 +84,8 @@ public class FlightSecurityConfig {
     private static String[] matchedPaths() {
         List<String> paths = new java.util.ArrayList<>(List.of(INTER_SERVICE_PATHS));
         paths.add("/api/flights/*/status");
+        paths.add("/api/v3/flight-operations");
+        paths.add("/api/v3/flight-operations/*");
         paths.add("/api/v2/flights");
         paths.add("/api/v2/flights/**");
         paths.add("/api/v2/unicorns");
