@@ -22,7 +22,7 @@ flowchart LR
 * Image: `aircraft-maintenance-service/Dockerfile` - multi-stage (JDK build, JRE runtime), user 10001, OpenTelemetry agent.
 * `k8s/aircraft-maintenance/`: Deployment (3 replicas, rolling update with `maxUnavailable: 0`, startup/liveness/readiness
   probes on the management port, requests 250m/512Mi, limits 1 CPU/1Gi, read-only root filesystem), Service, ConfigMap,
-  HPA (2-6 pods, 60 % CPU), PodDisruptionBudget. Secret example only (`secret.example.yaml`).
+  HPA (2-6 pods, 60 % CPU). Secret example only (`secret.example.yaml`).
 * `k8s/infra/`: PostgreSQL of this service, RabbitMQ (TLS), Keycloak (realm import), OTel collector, Jaeger all-in-one,
   Prometheus (+ alert rules), Grafana (+ dashboard), Loki + Fluent Bit. Single instance each (allowed for infrastructure).
 * From scratch on minikube: `minikube start --cpus=4 --memory=8g && minikube addons enable metrics-server`, then
