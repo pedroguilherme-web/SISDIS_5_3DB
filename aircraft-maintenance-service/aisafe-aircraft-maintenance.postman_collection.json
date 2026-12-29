@@ -3564,8 +3564,8 @@
                             "listen": "test",
                             "script": {
                                 "exec": [
-                                    "pm.test('Status code is 403', function () {",
-                                    "    pm.response.to.have.status(403);",
+                                    "pm.test('Refused without a token (401, or 403 in the legacy mode)', function () {",
+                                    "    pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
                                     "});"
                                 ],
                                 "type": "text/javascript"
