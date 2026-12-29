@@ -118,9 +118,12 @@ JWT_SECRET=<base64>   P2P_JWT_SECRET=<base64>   RABBITMQ_USERNAME=guest   RABBIT
    * Assignment 2 behaviour (database per instance): profiles `jpa,instance1` / `jpa,instance2` / `jpa,instance3`
    * Assignment 3 (event store and saga state shared by the replicas): `jpa,instance1,shared-db` (and 2, 3)
    * add `plain-logs` for readable logs instead of JSON
-3. Postman: `aisafe-aircraft-maintenance.postman_collection.json` (A1/A2) and
-   `assignment3-aircraft-maintenance.postman_collection.json` (A3, run with `shared-db`).
-   The A3 collection publishes the T3 messages through the RabbitMQ management API, so it does not need the orchestrator.
+3. Postman: `aisafe-aircraft-maintenance.postman_collection.json` has the folders A1/A2 (local, profiles
+   `jpa,instanceN`) and A3 (folders 1-10). Environments: `aisafe-local.postman_environment.json` for the local run and
+   `aisafe-kubernetes.postman_environment.json` for the cluster (fill the passwords from `pki-out/secrets.env`).
+   In the cluster only the A3 folders apply: the A1/A2 folders expect 3 separate instances and open endpoints.
+   `assignment3-aircraft-maintenance.postman_collection.json` is the A3 subset that the CI pipeline runs with Newman;
+   it publishes the T3 messages through the RabbitMQ management API, so it does not need the orchestrator.
 
 Ports: API 8081-8083, gRPC 9091-9093. Legacy users (local only): admin, atcc, operator, technician, supervisor,
 planner, engineer, auditor (password `<user>123`). With `OAUTH2_ENABLED=true` the tokens come from Keycloak instead.
