@@ -26,7 +26,8 @@ kubectl -n "$NS" create configmap grafana-dashboards \
   --from-file=k8s/infra/observability/grafana-dashboard-aircraft.json --dry-run=client -o yaml | kubectl apply -f -
 kubectl apply -f k8s/infra/postgres-aircraft.yaml -f k8s/infra/postgres-airports.yaml -f k8s/infra/postgres-flights.yaml \
   -f k8s/infra/rabbitmq.yaml -f k8s/infra/keycloak/keycloak.yaml
-kubectl apply -f k8s/infra/observability/
+# only the manifests: the dashboard JSON in this folder goes in through the configmap above
+for f in k8s/infra/observability/*.yaml; do kubectl apply -f "$f"; done
 kubectl -n "$NS" rollout status statefulset/postgres-aircraft --timeout=180s
 kubectl -n "$NS" rollout status deployment/rabbitmq --timeout=240s
 kubectl -n "$NS" rollout status deployment/keycloak --timeout=300s
