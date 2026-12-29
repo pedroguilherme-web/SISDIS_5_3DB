@@ -29,29 +29,7 @@ Return to service is a separate business action (`AircraftReturnedToService`), n
 
 ## Sequence diagram
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Eng as Maintenance engineer
-    participant AM as Aircraft & Maintenance
-    participant MQ as RabbitMQ (aisafe.saga.gaum)
-    participant FO as Flight Operations
-    participant AR as Airports & Routes
-    Eng->>AM: POST /api/maintenance/records (type UNSCHEDULED)
-    AM->>AM: L1 record + AircraftGrounded in event store + outbox (1 transaction)
-    AM-->>MQ: AircraftGrounded
-    MQ-->>FO: AircraftGrounded
-    FO->>FO: L2 cancel future operations of the aircraft
-    loop each cancelled operation
-        FO-->>MQ: FlightOperationCancelled
-        MQ-->>AR: FlightOperationCancelled
-        AR->>AR: L3 release departure slot
-        AR-->>MQ: DepartureSlotReleased
-        MQ-->>AM: FlightOperationCancelled
-        AM->>AM: L4 release T3 reservation (ReservationReleased)
-        MQ-->>FO: DepartureSlotReleased
-    end
-```
+* **Diagram File:** [`design/diagrams/c4/sequence/_gaum/_choreography.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/sequence/_gaum/_choreography.puml)
 
 ## What is already in Aircraft & Maintenance
 

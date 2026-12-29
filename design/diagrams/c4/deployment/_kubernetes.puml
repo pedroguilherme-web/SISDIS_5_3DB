@@ -1,0 +1,43 @@
+@startuml _kubernetes
+!include <C4/C4_Deployment>
+
+title AISafe A3 - Deployment View (minikube, namespace aisafe)
+
+Deployment_Node(mk, "minikube", "single-node Kubernetes 1.31") {
+  Deployment_Node(ns, "namespace aisafe") {
+    Deployment_Node(dam, "Deployment aircraft-maintenance", "2-6 pods, HPA 60 % CPU") {
+      Container(am, "Aircraft & Maintenance", "image aisafe/aircraft-maintenance:assignment3", "8081 API, 9090 probes/metrics, 9091 gRPC")
+    }
+    Deployment_Node(dar, "Deployment airports-routes", "2 pods") {
+      Container(ar, "Airports & Routes", "image aisafe/airports-routes:assignment3", "8092")
+    }
+    Deployment_Node(dfo, "Deployment flight-operations", "2 pods") {
+      Container(fo, "Flight Operations", "image aisafe/flight-operations:assignment3", "8071")
+    }
+    Deployment_Node(dbs, "StatefulSets", "1 pod each") {
+      ContainerDb(pa, "postgres-aircraft", "PostgreSQL")
+      ContainerDb(pr, "postgres-airports", "PostgreSQL")
+      ContainerDb(pf, "postgres-flights", "PostgreSQL")
+    }
+    Deployment_Node(infra, "Infrastructure", "Deployments, 1 pod each") {
+      ContainerQueue(mq, "rabbitmq", "RabbitMQ")
+      Container(kc, "keycloak", "Keycloak 26, realm aisafe")
+    }
+    Deployment_Node(obs, "Observability", "Deployments + DaemonSet") {
+      Container(otel, "otel-collector -> jaeger", "traces")
+      Container(prom, "prometheus + grafana", "metrics, alerts, dashboard")
+      Container(loki, "fluent-bit -> loki", "logs")
+    }
+  }
+}
+
+Rel(fo, am, "gRPC")
+Rel(fo, mq, "AMQP")
+Rel(ar, mq, "AMQP")
+Rel(am, mq, "AMQP")
+Rel(am, pa, "JDBC")
+Rel(ar, pr, "JDBC")
+Rel(fo, pf, "JDBC")
+Rel(am, kc, "JWKS / client credentials")
+Rel(ar, kc, "JWKS")
+@enduml

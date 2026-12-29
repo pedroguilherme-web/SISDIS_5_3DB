@@ -2,22 +2,8 @@
 
 ## 1. Containers and Kubernetes (deployment view)
 
-```mermaid
-flowchart LR
-  subgraph ns[namespace aisafe]
-    subgraph am[Deployment aircraft-maintenance - 3 replicas, HPA 2..6]
-      p1[pod] --- p2[pod] --- p3[pod]
-    end
-    svc[Service aircraft-maintenance\n8081 http, 9091 grpc, 9090 mgmt] --> am
-    am --> pg[(StatefulSet postgres-aircraft)]
-    am --> mq[[RabbitMQ 5671 TLS]]
-    am --> kc[Keycloak]
-    am --> otel[OTel collector] --> jg[Jaeger]
-    prom[Prometheus + alerts] --> am
-    fb[Fluent Bit] --> loki[Loki]
-    graf[Grafana] --> prom & loki & jg
-  end
-```
+* **Diagram File:** [`design/diagrams/c4/deployment/_kubernetes.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/deployment/_kubernetes.puml)
+* **A3 containers (C4 level 2):** [`design/diagrams/c4/_level2/_containers_a3.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/_level2/_containers_a3.puml)
 
 * Image: `aircraft-maintenance-service/Dockerfile` - multi-stage (JDK build, JRE runtime), user 10001, OpenTelemetry agent.
 * `k8s/aircraft-maintenance/`: Deployment (3 replicas, rolling update with `maxUnavailable: 0`, startup/liveness/readiness

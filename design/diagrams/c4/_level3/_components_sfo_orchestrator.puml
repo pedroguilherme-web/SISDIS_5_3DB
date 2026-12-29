@@ -1,0 +1,28 @@
+@startuml _components_sfo_orchestrator
+!include <C4/C4_Component>
+
+title Flight Operations - C4 Component View of the SFO Saga orchestrator
+
+Container_Boundary(fo, "Flight Operations Service") {
+  Component(ctrl, "FlightOperationV3Controller", "Spring MVC", "POST /api/v3/flight-operations (202), GET /{flightDesignator}")
+  Component(orch, "SfoSagaOrchestrator", "Spring service", "Steps T1-T4, compensations in reverse order, accepts only the expected reply")
+  Component(grpc, "GrpcAircraftCatalog", "gRPC client", "GetAircraft, deadline 850 ms, one retry")
+  Component(sender, "AmqpSagaCommandSender", "Spring AMQP", "JSON commands with traceparent, published after commit")
+  Component(listener, "SfoReplyListener", "Spring AMQP", "Queue aisafe.saga.sfo.replies (+ DLQ)")
+  Component(resend, "SfoResendScheduler", "@Scheduled", "Every 10 s: resend with same messageId; after 5 attempts compensate")
+  ComponentDb(repo, "SfoSagaRepository / FlightOperationRepository", "Spring Data JPA", "sfo_saga, flight_operation")
+}
+
+Container_Ext(am, "Aircraft & Maintenance", "gRPC Aircraft Catalog")
+ContainerQueue_Ext(mq, "RabbitMQ", "exchange aisafe.saga")
+
+Rel(ctrl, orch, "start / find")
+Rel(orch, grpc, "aircraft model, minimum runway")
+Rel(grpc, am, "GetAircraft", "gRPC")
+Rel(orch, sender, "T2/T3 commands")
+Rel(sender, mq, "publish", "AMQP")
+Rel(mq, listener, "T2/T3 replies", "AMQP")
+Rel(listener, orch, "onReply")
+Rel(resend, orch, "resendPending")
+Rel(orch, repo, "saga state + T1/T4 in one transaction")
+@enduml

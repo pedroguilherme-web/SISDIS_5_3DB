@@ -32,54 +32,13 @@ found by `sagaId`.
 
 ## State machine
 
-```mermaid
-stateDiagram-v2
-    [*] --> STARTED: POST /api/v3/flight-operations
-    STARTED --> AWAITING_T2: T1 done, T2 command sent
-    AWAITING_T2 --> AWAITING_T3: T2 COMPLETED
-    AWAITING_T2 --> REJECTED: T2 REJECTED / compensate T1
-    AWAITING_T2 --> COMPENSATING_T2: no answer after 5 attempts
-    AWAITING_T3 --> COMPLETED: T3 COMPLETED / T4 (SCHEDULED)
-    AWAITING_T3 --> COMPENSATING_T2: T3 REJECTED or no answer
-    COMPENSATING_T2 --> REJECTED: T2 COMPENSATED / compensate T1
-    COMPLETED --> [*]
-    REJECTED --> [*]
-```
+* **Diagram File:** [`design/diagrams/c4/state/_sfo_saga.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/state/_sfo_saga.puml)
 
 ## Sequence - success and compensation
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor P as Flight planner
-    participant FO as Flight Operations (orchestrator)
-    participant AC as Aircraft & Maintenance
-    participant MQ as RabbitMQ (aisafe.saga)
-    participant AR as Airports & Routes
-    P->>FO: POST /api/v3/flight-operations (JWT)
-    FO->>AC: gRPC GetAircraft (model, minimum runway)
-    FO->>FO: T1 flight operation PENDING + saga state (1 transaction)
-    FO-->>P: 202 Accepted (flight designator)
-    FO->>MQ: T2 command (after commit)
-    MQ->>AR: T2: rule R2, reserve slot
-    AR->>MQ: T2 COMPLETED
-    MQ->>FO: reply
-    FO->>MQ: T3 command
-    MQ->>AC: T3: turnaround, maintenance, reserve aircraft
-    alt T3 COMPLETED
-        AC->>MQ: T3 COMPLETED
-        MQ->>FO: reply
-        FO->>FO: T4 flight operation SCHEDULED
-    else T3 REJECTED (e.g. TURNAROUND_CONFLICT)
-        AC->>MQ: T3 REJECTED
-        MQ->>FO: reply
-        FO->>MQ: T2 compensation
-        MQ->>AR: release slot
-        AR->>MQ: T2 COMPENSATED
-        MQ->>FO: reply
-        FO->>FO: compensate T1: flight operation REJECTED
-    end
-```
+* **Success path:** [`design/diagrams/c4/sequence/_sfo/_success.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/sequence/_sfo/_success.puml)
+* **Compensation path:** [`design/diagrams/c4/sequence/_sfo/_compensation.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/sequence/_sfo/_compensation.puml)
+* **Orchestrator components (C4 level 3):** [`design/diagrams/c4/_level3/_components_sfo_orchestrator.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/_level3/_components_sfo_orchestrator.puml)
 
 ## Reliability and idempotency of the orchestrator
 

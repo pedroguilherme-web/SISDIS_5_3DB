@@ -1,0 +1,14 @@
+@startuml _sfo_saga
+title SFO Saga - state machine (orchestrator, SfoSagaJpaEntity)
+
+[*] --> STARTED : POST /api/v3/flight-operations
+STARTED --> AWAITING_T2 : T1 done (flight operation PENDING)\nT2 command sent
+AWAITING_T2 --> AWAITING_T3 : T2 COMPLETED\nT3 command sent
+AWAITING_T2 --> REJECTED : T2 REJECTED\ncompensate T1
+AWAITING_T2 --> COMPENSATING_T2 : no answer after 5 attempts
+AWAITING_T3 --> COMPLETED : T3 COMPLETED\nT4 (SCHEDULED)
+AWAITING_T3 --> COMPENSATING_T2 : T3 REJECTED or no answer
+COMPENSATING_T2 --> REJECTED : T2 COMPENSATED\ncompensate T1
+COMPLETED --> [*]
+REJECTED --> [*]
+@enduml

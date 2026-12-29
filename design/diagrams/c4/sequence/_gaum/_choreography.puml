@@ -1,0 +1,27 @@
+@startuml _choreography
+autonumber
+skinparam ResponseMessageBelowArrow true
+
+title GAUM Saga - Ground Aircraft for Unscheduled Maintenance (choreography, designed only)
+
+actor "Maintenance engineer" as Eng
+participant "Aircraft & Maintenance" as AM
+queue "RabbitMQ\naisafe.saga.gaum" as MQ
+participant "Flight Operations" as FO
+participant "Airports & Routes" as AR
+
+Eng -> AM : POST /api/maintenance/records (UNSCHEDULED)
+AM -> AM : L1 record + AircraftGrounded\nin event store + outbox (1 transaction, pivot)
+AM -> MQ : AircraftGrounded
+MQ -> FO : AircraftGrounded
+FO -> FO : L2 cancel future operations of the aircraft
+loop each cancelled operation
+    FO -> MQ : FlightOperationCancelled
+    MQ -> AR : FlightOperationCancelled
+    AR -> AR : L3 release departure slot
+    AR -> MQ : DepartureSlotReleased
+    MQ -> AM : FlightOperationCancelled
+    AM -> AM : L4 release T3 reservation (ReservationReleased)
+    MQ -> FO : DepartureSlotReleased
+end
+@enduml

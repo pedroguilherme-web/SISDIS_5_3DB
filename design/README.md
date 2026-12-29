@@ -220,3 +220,15 @@ All diagrams are written in standard PlantUML using the official C4-PlantUML lib
 | `ASSIGNMENT3_DEPLOYMENT_GOVERNANCE.md` | Kubernetes deployment view, CI/CD, contracts, SLIs/SLOs, load test |
 | `ASSIGNMENT3_QUALITY_ISO25010.md` | quality attribute scenarios (Q1 + reliability + security) |
 | `adr/ADR-001` ... `ADR-008` | architecture decision records |
+
+### Assignment 3 diagrams (PlantUML)
+
+| Diagram | File |
+|---|---|
+| C4 level 2 - containers in Kubernetes | [`design/diagrams/c4/_level2/_containers_a3.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/_level2/_containers_a3.puml) |
+| C4 level 3 - SFO Saga orchestrator | [`design/diagrams/c4/_level3/_components_sfo_orchestrator.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/_level3/_components_sfo_orchestrator.puml) |
+| Deployment view (Kubernetes) | [`design/diagrams/c4/deployment/_kubernetes.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/deployment/_kubernetes.puml) |
+| SFO Saga - state machine | [`design/diagrams/c4/state/_sfo_saga.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/state/_sfo_saga.puml) |
+| SFO Saga - success path | [`design/diagrams/c4/sequence/_sfo/_success.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/sequence/_sfo/_success.puml) |
+| SFO Saga - compensation path | [`design/diagrams/c4/sequence/_sfo/_compensation.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/sequence/_sfo/_compensation.puml) |
+| GAUM Saga - choreography | [`design/diagrams/c4/sequence/_gaum/_choreography.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/sequence/_gaum/_choreography.puml) |

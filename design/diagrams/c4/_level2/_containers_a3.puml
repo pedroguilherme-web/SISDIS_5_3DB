@@ -1,0 +1,37 @@
+@startuml _containers_a3
+!include <C4/C4_Container>
+
+title AISafe A3 - C4 Container View (Kubernetes, namespace aisafe)
+
+Person(planner, "Flight planner / ATCC", "Schedules flight operations")
+Person(engineer, "Maintenance engineer", "Records maintenance")
+Person(auditor, "Auditor", "Read-only, event history")
+
+System_Boundary(aisafe, "AISafe Flight Management System") {
+  Container(fo, "Flight Operations", "Java 21 / Spring Boot, 2 replicas", "SFO Saga orchestrator, API v3 (flight designator)")
+  Container(am, "Aircraft & Maintenance", "Java 21 / Spring Boot, 2-6 replicas (HPA)", "Event Sourcing of the aircraft, step T3, gRPC Aircraft Catalog")
+  Container(ar, "Airports & Routes", "Java 21 / Spring Boot, 2 replicas", "Step T2, rule R2, departure slots")
+  ContainerQueue(mq, "RabbitMQ", "AMQP 0-9-1", "Exchange aisafe.saga: T2/T3 commands and replies; domain events")
+  ContainerDb(pf, "postgres-flights", "PostgreSQL", "Saga state, flight operations")
+  ContainerDb(pa, "postgres-aircraft", "PostgreSQL", "Event store, snapshots, read models, reservations")
+  ContainerDb(pr, "postgres-airports", "PostgreSQL", "Airports, routes, slots, T2 inbox")
+  Container(kc, "Keycloak", "OAuth2 / OIDC", "Realm aisafe: JWT access tokens, roles")
+  Container(obs, "Observability", "OTel collector, Jaeger, Prometheus, Grafana, Loki, Fluent Bit", "Traces, metrics, alerts, logs")
+}
+
+Rel(planner, fo, "POST/GET /api/v3/flight-operations", "HTTPS + JWT")
+Rel(engineer, am, "Maintenance, aircraft", "HTTPS + JWT")
+Rel(auditor, am, "GET /api/v3/aircraft/{id}/events", "HTTPS + JWT")
+Rel(fo, am, "GetAircraft (model, minimum runway)", "gRPC + bearer token")
+Rel(fo, mq, "T2/T3 commands, compensations", "AMQP")
+Rel(mq, ar, "T2 command / compensation", "AMQP")
+Rel(mq, am, "T3 command / compensation", "AMQP")
+Rel(ar, mq, "T2 replies", "AMQP")
+Rel(am, mq, "T3 replies, domain events (outbox)", "AMQP")
+Rel(fo, pf, "Saga state", "JDBC")
+Rel(am, pa, "Append events, projections", "JDBC")
+Rel(ar, pr, "Slots, inbox", "JDBC")
+Rel(am, kc, "JWKS, client credentials", "HTTPS")
+Rel(ar, kc, "JWKS", "HTTPS")
+Rel_R(am, obs, "OTLP spans, /actuator/prometheus, JSON logs")
+@enduml
