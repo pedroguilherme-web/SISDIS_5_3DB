@@ -211,6 +211,7 @@ All diagrams are written in standard PlantUML using the official C4-PlantUML lib
 | Document | Content |
 |---|---|
 | `ASSIGNMENT3_PARAMETERS_AND_VARIANTS.md` | Table 1 with the calculations for G = 5 and the variants R2, A1, F0, D1, Q1 |
+| `ASSIGNMENT3_SFO_SAGA.md` | SFO Saga orchestrator in Flight Operations: steps, messages, state machine, sequence diagram |
 | `ASSIGNMENT3_EVENT_SOURCING_SAGA_T3.md` | event store, snapshots, temporal query, upcasting, projections, step T3, countermeasures, idempotency |
 | `ASSIGNMENT3_GAUM_SAGA.md` | design of the choreographed GAUM Saga and comparison with the SFO orchestration |
 | `ASSIGNMENT3_OBSERVABILITY.md` | logs, metrics, traces, health checks, alerts |

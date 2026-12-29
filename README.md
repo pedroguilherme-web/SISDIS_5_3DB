@@ -187,13 +187,13 @@ Requirements: Docker, kubectl, minikube (or kind), openssl, keytool (JDK 21).
 ```bash
 minikube start --cpus=4 --memory=8g
 minikube addons enable metrics-server
-./scripts/k8s/deploy.sh          # CA + TLS secrets, random secrets, infrastructure, image, Aircraft & Maintenance
-kubectl apply -f airports-routes-service/k8s/   # Airports & Routes (create its Secret first, see secret-template.yaml)
+./scripts/k8s/deploy.sh          # CA + TLS secrets, random secrets, infrastructure, images and the 3 services
 ```
 
 What `deploy.sh` creates in namespace `aisafe`: PostgreSQL of Aircraft & Maintenance, RabbitMQ (TLS), Keycloak (realm
 `aisafe`), OpenTelemetry collector, Jaeger, Prometheus (with the A3 alerts), Grafana (dashboard), Loki and Fluent Bit,
-and the Aircraft & Maintenance Deployment (3 replicas, HPA 2-6). Generated passwords are in `pki-out/secrets.env`
+PostgreSQL of each service, the Aircraft & Maintenance Deployment (3 replicas, HPA 2-6), Airports & Routes (2 replicas)
+and Flight Operations with the SFO Saga orchestrator (2 replicas). Generated passwords are in `pki-out/secrets.env`
 (ignored by Git). Port-forward commands are printed at the end.
 
 Tokens for Postman: `./scripts/load-test/token.sh planner1` (or admin1, engineer1, auditor1) after
@@ -203,3 +203,7 @@ Load test and HPA evidence: `./scripts/load-test/run-hpa-test.sh` (needs k6).
 
 CI/CD: `.github/workflows/aircraft-maintenance.yml` (build, tests, contract tests, Newman, image to GHCR, deploy to kind).
 Design documents of Assignment 3: `design/README.md` (section "Assignment 3 documents") and `design/adr/`.
+
+Run the SFO Saga locally: IntelliJ compound "A3 Sistema completo (SFO)" (3 Aircraft replicas with `shared-db`,
+Airports & Routes with `jpa,instance1` and `AMQP_ENABLED=true`, Flight Operations), then the Postman folder
+"A3 · 10. SFO Saga completa". Flight Operations and Aircraft & Maintenance must have the same `JWT_SECRET`.
