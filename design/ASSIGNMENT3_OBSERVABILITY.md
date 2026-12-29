@@ -19,8 +19,10 @@
 | `resilience4j_circuitbreaker_state{name,state}` and `resilience4j_retry_calls_total` | state of the circuit breakers and retries of the outbound calls |
 | `aisafe_outbound_fallback_total{dependency,cause}` | answers given by a fallback |
 
-The SFO Saga counters (started, completed, compensated, duration) belong to the orchestrator (Flight Operations);
-this service exposes the counters of its own step.
+The SFO Saga counters belong to the orchestrator (Flight Operations, `/actuator/prometheus` on 8071):
+`aisafe_saga_started_total`, `aisafe_saga_completed_total`, `aisafe_saga_compensated_total{step}` and
+`aisafe_saga_duration_seconds{outcome}` (p50/p95/p99). This service exposes the counters of its own step.
+Prometheus scrapes the pods of the three services (annotations `prometheus.io/*` in each Deployment).
 
 Dashboard: `k8s/infra/observability/grafana-dashboard-aircraft.json` (request rate, 5xx %, p50/p95/p99,
 T3 outcomes, T3 duration, queue depth, circuit breakers, ready pods).
@@ -28,7 +30,7 @@ T3 outcomes, T3 duration, queue depth, circuit breakers, ready pods).
 ## Traces
 * Locally: Micrometer Tracing with the OpenTelemetry bridge creates the trace ids (in the logs); RabbitTemplate and the
   listeners have observation enabled, so `traceparent` goes in the AMQP headers.
-* Kubernetes: the OpenTelemetry Java agent (in the image, enabled by `JAVA_TOOL_OPTIONS`) instruments HTTP, AMQP and
+* Kubernetes: the OpenTelemetry Java agent (in the image of each of the three services, enabled by `JAVA_TOOL_OPTIONS`) instruments HTTP, AMQP and
   JDBC and exports to the OTel collector -> Jaeger (`otel-collector.yaml`, `jaeger.yaml`). Micrometer tracing is off in
   the `k8s` profile, so spans are not created twice (ADR-008).
 * The T3 reply keeps the trace id of the command (`traceparent`, `x-trace-id`), so the orchestrator's SFO trace includes
