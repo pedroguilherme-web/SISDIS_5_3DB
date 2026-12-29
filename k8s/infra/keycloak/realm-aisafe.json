@@ -74,13 +74,17 @@
      "serviceAccountClientId": "airports-routes-service", "realmRoles": ["SERVICE"]},
     {"username": "service-account-flight-operations-service", "enabled": true,
      "serviceAccountClientId": "flight-operations-service", "realmRoles": ["SERVICE", "FLIGHT_PLANNER"]},
-    {"username": "admin1", "enabled": true, "realmRoles": ["ADMIN"],
+    {"username": "admin1", "enabled": true, "email": "admin1@aisafe.local", "emailVerified": true,
+     "firstName": "Admin", "lastName": "Demo", "realmRoles": ["ADMIN"],
      "credentials": [{"type": "password", "value": "${DEMO_ADMIN_PASSWORD}", "temporary": false}]},
-    {"username": "planner1", "enabled": true, "realmRoles": ["FLIGHT_PLANNER"],
+    {"username": "planner1", "enabled": true, "email": "planner1@aisafe.local", "emailVerified": true,
+     "firstName": "Planner", "lastName": "Demo", "realmRoles": ["FLIGHT_PLANNER"],
      "credentials": [{"type": "password", "value": "${DEMO_PLANNER_PASSWORD}", "temporary": false}]},
-    {"username": "engineer1", "enabled": true, "realmRoles": ["MAINTENANCE_ENGINEER"],
+    {"username": "engineer1", "enabled": true, "email": "engineer1@aisafe.local", "emailVerified": true,
+     "firstName": "Engineer", "lastName": "Demo", "realmRoles": ["MAINTENANCE_ENGINEER"],
      "credentials": [{"type": "password", "value": "${DEMO_ENGINEER_PASSWORD}", "temporary": false}]},
-    {"username": "auditor1", "enabled": true, "realmRoles": ["AUDITOR"],
+    {"username": "auditor1", "enabled": true, "email": "auditor1@aisafe.local", "emailVerified": true,
+     "firstName": "Auditor", "lastName": "Demo", "realmRoles": ["AUDITOR"],
      "credentials": [{"type": "password", "value": "${DEMO_AUDITOR_PASSWORD}", "temporary": false}]}
   ]
 }
