@@ -12,6 +12,14 @@ data:
   RABBITMQ_PORT: "5672"
   AIRCRAFT_GRPC_HOST: "aircraft-maintenance"
   AIRCRAFT_GRPC_PORT: "9091"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+  # OpenTelemetry agent -> collector -> Jaeger (traces)
+  JAVA_TOOL_OPTIONS: "-javaagent:/app/opentelemetry-javaagent.jar"
+  OTEL_SERVICE_NAME: "flight-operations-service"
+  OTEL_EXPORTER_OTLP_PROTOCOL: "http/protobuf"
+  OTEL_METRICS_EXPORTER: "none"
+  OTEL_LOGS_EXPORTER: "none"
+  OTEL_PROPAGATORS: "tracecontext,baggage"
 ---
 apiVersion: apps/v1
 kind: Deployment
