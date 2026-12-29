@@ -32,6 +32,7 @@ public class GrpcAircraftCatalog implements AircraftCatalog {
 
     private final ManagedChannel channel;
     private final JwtService jwtService;
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GrpcAircraftCatalog.class);
     private final long deadlineMs;
 
     public GrpcAircraftCatalog(@Value("${services.aircraft.grpc-host:localhost}") String host,
@@ -45,6 +46,16 @@ public class GrpcAircraftCatalog implements AircraftCatalog {
 
     @Override
     public Optional<AircraftInfo> find(String registration) {
+        try {
+            return call(registration);
+        } catch (CatalogUnavailableException first) {
+            // one retry: the first call of a new channel can miss the deadline while the connection is set up
+            log.warn("gRPC catalog call failed ({}), trying once more", first.getMessage());
+            return call(registration);
+        }
+    }
+
+    private Optional<AircraftInfo> call(String registration) {
         Metadata headers = new Metadata();
         headers.put(AUTHORIZATION, "Bearer " + jwtService.generateToken(
                 new User("flight-operations-service", "n/a", Role.ADMIN)));
