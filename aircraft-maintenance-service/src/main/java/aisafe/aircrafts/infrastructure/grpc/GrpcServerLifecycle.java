@@ -30,7 +30,7 @@ import java.util.concurrent.TimeUnit;
  * Starts the gRPC server of the Aircraft Catalog (port {@code aisafe.grpc.port}, default 9091).
  *
  * <p>Zero trust: every call needs {@code authorization: Bearer <token>} in the metadata - a Keycloak token
- * (client credentials of the calling service) when OAuth2 is enabled, otherwise a token of this service.
+ * (client credentials of the calling service) or a service token signed with the shared secret (Flight Operations).
  * With the {@code tls} profile the server uses the same certificates as HTTPS and requires a client
  * certificate of the group CA (mTLS).
  */
@@ -107,11 +107,15 @@ public class GrpcServerLifecycle implements SmartLifecycle {
 
     private boolean valid(String token) {
         OAuth2ResourceServerSupport support = oauth2.getIfAvailable();
-        try {
-            if (support != null) {
+        if (support != null) {
+            try {
                 support.jwtDecoder().decode(token);
                 return true;
+            } catch (RuntimeException e) {
+                // not a Keycloak token: Flight Operations calls with a service token signed with the shared secret
             }
+        }
+        try {
             return jwtService.isTokenValid(token);
         } catch (RuntimeException e) {
             return false;
