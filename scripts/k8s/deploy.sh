@@ -23,7 +23,8 @@ kubectl -n "$NS" create configmap keycloak-realm --from-file=k8s/infra/keycloak/
   --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n "$NS" create configmap grafana-dashboards \
   --from-file=k8s/infra/observability/grafana-dashboard-aircraft.json --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -f k8s/infra/postgres-aircraft.yaml -f k8s/infra/rabbitmq.yaml -f k8s/infra/keycloak/keycloak.yaml
+kubectl apply -f k8s/infra/postgres-aircraft.yaml -f k8s/infra/postgres-airports.yaml -f k8s/infra/postgres-flights.yaml \
+  -f k8s/infra/rabbitmq.yaml -f k8s/infra/keycloak/keycloak.yaml
 kubectl apply -f k8s/infra/observability/
 kubectl -n "$NS" rollout status statefulset/postgres-aircraft --timeout=180s
 kubectl -n "$NS" rollout status deployment/rabbitmq --timeout=240s
@@ -31,18 +32,29 @@ kubectl -n "$NS" rollout status deployment/keycloak --timeout=300s
 
 # image built inside minikube, so no registry is needed (in CI the image comes from GHCR)
 if command -v minikube >/dev/null && minikube status >/dev/null 2>&1; then
-  eval "$(minikube docker-env --shell bash)"
+  eval "$(minikube docker-env)"
 fi
 docker build -f aircraft-maintenance-service/Dockerfile -t aisafe/aircraft-maintenance:assignment3 .
+docker build -f airports-routes-service/Dockerfile -t aisafe/airports-routes:assignment3 .
+docker build -f flight-operations-service/Dockerfile -t aisafe/flight-operations:assignment3 .
 
+# the three services: Aircraft & Maintenance, Airports & Routes (manifests of that service + config of this cluster)
+# and Flight Operations (SFO Saga orchestrator)
 kubectl apply -k k8s/aircraft-maintenance
+kubectl apply -f k8s/airports-routes/configmap.yaml
+kubectl -n "$NS" apply -f airports-routes-service/k8s/deployment.yaml -f airports-routes-service/k8s/service.yaml
+kubectl apply -f k8s/flight-operations/flight-operations.yaml
 kubectl -n "$NS" rollout status deployment/aircraft-maintenance --timeout=300s
+kubectl -n "$NS" rollout status deployment/airports-routes --timeout=300s
+kubectl -n "$NS" rollout status deployment/flight-operations --timeout=300s
 kubectl -n "$NS" get pods -o wide
 
 cat <<INFO
 
 Deployed. Open the tools with port-forward:
-  kubectl -n $NS port-forward svc/aircraft-maintenance 8081:8081
+  kubectl -n $NS port-forward svc/aircraft-maintenance 8081:8081 9090:9090
+  kubectl -n $NS port-forward svc/airports-routes 8092:8092
+  kubectl -n $NS port-forward svc/flight-operations 8071:8071
   kubectl -n $NS port-forward svc/keycloak 8180:8080
   kubectl -n $NS port-forward svc/grafana 3000:3000        (admin / GRAFANA_PASSWORD in pki-out/secrets.env)
   kubectl -n $NS port-forward svc/jaeger 16686:16686

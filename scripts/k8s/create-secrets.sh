@@ -12,6 +12,9 @@ rand() { openssl rand -hex 16; }
 if [ ! -f "$ENV_FILE" ]; then
   cat > "$ENV_FILE" <<VALUES
 POSTGRES_AIRCRAFT_PASSWORD=$(rand)
+POSTGRES_AIRPORTS_PASSWORD=$(rand)
+POSTGRES_FLIGHTS_PASSWORD=$(rand)
+SERVICES_ADMIN_PASSWORD=$(rand)
 RABBITMQ_USERNAME=aisafe
 RABBITMQ_PASSWORD=$(rand)
 KEYCLOAK_ADMIN_PASSWORD=$(rand)
@@ -48,4 +51,25 @@ apply aircraft-maintenance-secrets \
   --from-literal=RABBITMQ_USERNAME="$RABBITMQ_USERNAME" --from-literal=RABBITMQ_PASSWORD="$RABBITMQ_PASSWORD" \
   --from-literal=OAUTH2_CLIENT_SECRET="$AIRCRAFT_CLIENT_SECRET" \
   --from-literal=JWT_SECRET="$JWT_SECRET" --from-literal=P2P_JWT_SECRET="$P2P_JWT_SECRET"
+# values added after the first run of this script
+: "${POSTGRES_AIRPORTS_PASSWORD:=$(rand)}" "${POSTGRES_FLIGHTS_PASSWORD:=$(rand)}" "${SERVICES_ADMIN_PASSWORD:=$(rand)}"
+grep -q POSTGRES_AIRPORTS_PASSWORD "$ENV_FILE" || printf 'POSTGRES_AIRPORTS_PASSWORD=%s\nPOSTGRES_FLIGHTS_PASSWORD=%s\nSERVICES_ADMIN_PASSWORD=%s\n' \
+  "$POSTGRES_AIRPORTS_PASSWORD" "$POSTGRES_FLIGHTS_PASSWORD" "$SERVICES_ADMIN_PASSWORD" >> "$ENV_FILE"
+
+apply postgres-airports-credentials --from-literal=username=airports --from-literal=password="$POSTGRES_AIRPORTS_PASSWORD"
+apply postgres-flights-credentials --from-literal=username=flights --from-literal=password="$POSTGRES_FLIGHTS_PASSWORD"
+# Airports & Routes and Flight Operations share the JWT secret with Aircraft & Maintenance: the orchestrator
+# calls the gRPC Aircraft Catalog with a service token signed with it.
+apply airports-routes-secrets \
+  --from-literal=DATABASE_URL=jdbc:postgresql://postgres-airports:5432/airports \
+  --from-literal=DATABASE_USERNAME=airports --from-literal=DATABASE_PASSWORD="$POSTGRES_AIRPORTS_PASSWORD" \
+  --from-literal=RABBITMQ_USERNAME="$RABBITMQ_USERNAME" --from-literal=RABBITMQ_PASSWORD="$RABBITMQ_PASSWORD" \
+  --from-literal=JWT_SECRET="$JWT_SECRET" --from-literal=P2P_JWT_SECRET="$P2P_JWT_SECRET" \
+  --from-literal=BOOTSTRAP_ADMIN_USERNAME=admin --from-literal=BOOTSTRAP_ADMIN_PASSWORD="$SERVICES_ADMIN_PASSWORD"
+apply flight-operations-secrets \
+  --from-literal=DATABASE_URL=jdbc:postgresql://postgres-flights:5432/flights \
+  --from-literal=DATABASE_USERNAME=flights --from-literal=DATABASE_PASSWORD="$POSTGRES_FLIGHTS_PASSWORD" \
+  --from-literal=RABBITMQ_USERNAME="$RABBITMQ_USERNAME" --from-literal=RABBITMQ_PASSWORD="$RABBITMQ_PASSWORD" \
+  --from-literal=JWT_SECRET="$JWT_SECRET" --from-literal=P2P_JWT_SECRET="$P2P_JWT_SECRET" \
+  --from-literal=BOOTSTRAP_ADMIN_USERNAME=admin --from-literal=BOOTSTRAP_ADMIN_PASSWORD="$SERVICES_ADMIN_PASSWORD"
 echo "Secrets created in namespace $NS (values in $ENV_FILE)"
