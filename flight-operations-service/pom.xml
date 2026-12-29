@@ -33,6 +33,40 @@
 		<qpid-broker.version>9.2.0</qpid-broker.version>
 	</properties>
 	<dependencies>
+		<!-- SFO orchestrator: gRPC client of the Aircraft Catalog (aircraft_catalog.proto) -->
+		<dependency>
+			<groupId>io.grpc</groupId>
+			<artifactId>grpc-netty</artifactId>
+			<version>1.66.0</version>
+		</dependency>
+		<dependency>
+			<groupId>io.grpc</groupId>
+			<artifactId>grpc-protobuf</artifactId>
+			<version>1.66.0</version>
+		</dependency>
+		<dependency>
+			<groupId>io.grpc</groupId>
+			<artifactId>grpc-stub</artifactId>
+			<version>1.66.0</version>
+		</dependency>
+		<dependency>
+			<groupId>com.google.guava</groupId>
+			<artifactId>guava</artifactId>
+			<version>33.2.1-android</version>
+			<exclusions>
+				<exclusion><groupId>com.google.j2objc</groupId><artifactId>j2objc-annotations</artifactId></exclusion>
+				<exclusion><groupId>org.checkerframework</groupId><artifactId>checker-qual</artifactId></exclusion>
+				<exclusion><groupId>com.google.errorprone</groupId><artifactId>error_prone_annotations</artifactId></exclusion>
+				<exclusion><groupId>com.google.code.findbugs</groupId><artifactId>jsr305</artifactId></exclusion>
+				<exclusion><groupId>com.google.guava</groupId><artifactId>listenablefuture</artifactId></exclusion>
+			</exclusions>
+		</dependency>
+		<dependency>
+			<groupId>com.google.protobuf</groupId>
+			<artifactId>protobuf-java</artifactId>
+			<version>3.25.3</version>
+		</dependency>
+
 
 		<dependency>
 			<groupId>aisafe</groupId>

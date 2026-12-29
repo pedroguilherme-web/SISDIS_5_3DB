@@ -1,0 +1,46 @@
+// A3 (group of 4): internal synchronous interaction re-implemented with gRPC.
+//
+// Contract of the Aircraft Catalog of the Aircraft & Maintenance service. It replaces the internal HTTP
+// lookups GET /api/aircraftModels/{name} (used by Airports & Routes) and gives the SFO orchestrator the
+// minimum runway length of the model of an aircraft (rule R2, needed in the T2 command).
+//
+// Evolution rules (checked by AircraftCatalogContractTest): never change or reuse a field number,
+// never change a field type, only add new optional fields; a breaking change needs package v2.
+syntax = "proto3";
+
+package aisafe.aircraft.v1;
+
+option java_multiple_files = true;
+option java_package = "aisafe.grpc.aircraft.v1";
+option java_outer_classname = "AircraftCatalogProto";
+
+service AircraftCatalog {
+  // Model of aircraft by name. NOT_FOUND when the model does not exist.
+  rpc GetAircraftModel (GetAircraftModelRequest) returns (AircraftModelReply);
+  // Aircraft by registration, with the data of its model. NOT_FOUND when it does not exist.
+  rpc GetAircraft (GetAircraftRequest) returns (AircraftReply);
+}
+
+message GetAircraftModelRequest {
+  string model_name = 1;
+}
+
+message AircraftModelReply {
+  string model_name = 1;
+  string manufacturer = 2;
+  double max_range_km = 3;
+  int32 maximum_seating_capacity = 4;
+  // 0 when the model has no value (registered before rule R2)
+  int32 minimum_runway_length_meters = 5;
+}
+
+message GetAircraftRequest {
+  string registration_number = 1;
+}
+
+message AircraftReply {
+  string registration_number = 1;
+  string status = 2;
+  int32 seat_capacity = 3;
+  AircraftModelReply model = 4;
+}
