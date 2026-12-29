@@ -33,6 +33,12 @@
 		<qpid-broker.version>9.2.0</qpid-broker.version>
 	</properties>
 	<dependencies>
+		<!-- PostgreSQL in Kubernetes (profile k8s) -->
+		<dependency>
+			<groupId>org.postgresql</groupId>
+			<artifactId>postgresql</artifactId>
+			<scope>runtime</scope>
+		</dependency>
 		<!-- SFO orchestrator: gRPC client of the Aircraft Catalog (aircraft_catalog.proto) -->
 		<dependency>
 			<groupId>io.grpc</groupId>
