@@ -190,6 +190,36 @@
             "key": "keycloak_url",
             "value": "http://localhost:8180",
             "type": "string"
+        },
+        {
+            "key": "flight_operations_url",
+            "value": "http://localhost:8071",
+            "type": "string"
+        },
+        {
+            "key": "fo_token",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "sfo_day",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "sfo_last",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "sfo_saga_TP1234",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "fo_admin_password",
+            "value": "admin123",
+            "type": "string"
         }
     ],
     "item": [
@@ -4979,6 +5009,868 @@
                     }
                 }
             ]
+        },
+        {
+            "name": "A3 · 10. SFO Saga completa (Flight Operations + Airports & Routes + Aircraft)",
+            "description": "O que mostrar: a SFO Saga orquestrada pelo Flight Operations, de ponta a ponta.\nSucesso: T1 cria a operação PENDING, T2 reserva o slot (Airports & Routes, regra R2), T3 reserva o avião (turnaround 35 min), T4 confirma SCHEDULED.\nCompensação: TP2000 é rejeitada no T2 (pista curta, R2) e só o T1 é compensado; TP1235 é rejeitada no T3 (turnaround) e o slot do T2 é libertado antes de compensar o T1.\n\nPrecisa a correr: RabbitMQ, Aircraft (shared-db), Airports & Routes (perfil jpa,instance1, AMQP_ENABLED=true) e Flight Operations (:8071). O JWT_SECRET do Flight Operations tem de ser igual ao do Aircraft (o orquestrador chama o gRPC do Aircraft com um token de serviço).",
+            "item": [
+                {
+                    "name": "Login on Airports & Routes",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('200', function () { pm.response.to.have.status(200); });",
+                                    "pm.collectionVariables.set('airports_token', pm.response.json().token || pm.response.json().access_token);"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{airports_routes_service_url}}/api/auth/login",
+                            "host": [
+                                "{{airports_routes_service_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "auth",
+                                "login"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"username\": \"admin\",\n    \"password\": \"admin123\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Setup Airports & Routes: airport OPO (runway 3480 m)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Created (or already there from an earlier run)', function () {",
+                                    "    pm.expect(pm.response.code).to.be.oneOf([201, 409]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{airports_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{airports_routes_service_url}}/api/airports",
+                            "host": [
+                                "{{airports_routes_service_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "airports"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"iataCode\": \"OPO\",\n    \"name\": \"OPO Airport\",\n    \"city\": \"OPO\",\n    \"country\": \"Portugal\",\n    \"timezone\": \"Europe/Lisbon\",\n    \"latitude\": 41.2481,\n    \"longitude\": -8.6814,\n    \"operationalHours\": \"24/7\",\n    \"runways\": [\n        {\n            \"name\": \"01/19\",\n            \"length\": 3480,\n            \"orientation\": \"010/190\"\n        }\n    ]\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Setup Airports & Routes: airport LIS (runway 3805 m)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Created (or already there from an earlier run)', function () {",
+                                    "    pm.expect(pm.response.code).to.be.oneOf([201, 409]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{airports_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{airports_routes_service_url}}/api/airports",
+                            "host": [
+                                "{{airports_routes_service_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "airports"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"iataCode\": \"LIS\",\n    \"name\": \"LIS Airport\",\n    \"city\": \"LIS\",\n    \"country\": \"Portugal\",\n    \"timezone\": \"Europe/Lisbon\",\n    \"latitude\": 38.7742,\n    \"longitude\": -9.1342,\n    \"operationalHours\": \"24/7\",\n    \"runways\": [\n        {\n            \"name\": \"01/19\",\n            \"length\": 3805,\n            \"orientation\": \"010/190\"\n        }\n    ]\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Setup Airports & Routes: airport HOR (runway 1700 m)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Created (or already there from an earlier run)', function () {",
+                                    "    pm.expect(pm.response.code).to.be.oneOf([201, 409]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{airports_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{airports_routes_service_url}}/api/airports",
+                            "host": [
+                                "{{airports_routes_service_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "airports"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"iataCode\": \"HOR\",\n    \"name\": \"HOR Airport\",\n    \"city\": \"HOR\",\n    \"country\": \"Portugal\",\n    \"timezone\": \"Europe/Lisbon\",\n    \"latitude\": 38.5199,\n    \"longitude\": -28.7159,\n    \"operationalHours\": \"24/7\",\n    \"runways\": [\n        {\n            \"name\": \"01/19\",\n            \"length\": 1700,\n            \"orientation\": \"010/190\"\n        }\n    ]\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Setup Airports & Routes: route OPO-LIS",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Created (or already there from an earlier run)', function () {",
+                                    "    pm.expect(pm.response.code).to.be.oneOf([201, 400, 409]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{airports_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{airports_routes_service_url}}/api/routes",
+                            "host": [
+                                "{{airports_routes_service_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "routes"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"originIataCode\": \"OPO\",\n    \"destinationIataCode\": \"LIS\",\n    \"estimatedFlightTime\": 60,\n    \"minimumRange\": 300.0,\n    \"minimumCapacity\": 100,\n    \"createdBy\": \"admin\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Setup Airports & Routes: route OPO-HOR",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Created (or already there from an earlier run)', function () {",
+                                    "    pm.expect(pm.response.code).to.be.oneOf([201, 400, 409]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{airports_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{airports_routes_service_url}}/api/routes",
+                            "host": [
+                                "{{airports_routes_service_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "routes"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"originIataCode\": \"OPO\",\n    \"destinationIataCode\": \"HOR\",\n    \"estimatedFlightTime\": 60,\n    \"minimumRange\": 300.0,\n    \"minimumCapacity\": 100,\n    \"createdBy\": \"admin\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Setup Airports & Routes: OPO certified for Airbus A320neo",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Created (or already there from an earlier run)', function () {",
+                                    "    pm.expect(pm.response.code).to.be.oneOf([200, 201, 400, 409]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{airports_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{airports_routes_service_url}}/api/airports/OPO/certifications",
+                            "host": [
+                                "{{airports_routes_service_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "airports",
+                                "OPO",
+                                "certifications"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"aircraftModelName\": \"Airbus A320neo\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Setup Airports & Routes: LIS certified for Airbus A320neo",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Created (or already there from an earlier run)', function () {",
+                                    "    pm.expect(pm.response.code).to.be.oneOf([200, 201, 400, 409]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{airports_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{airports_routes_service_url}}/api/airports/LIS/certifications",
+                            "host": [
+                                "{{airports_routes_service_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "airports",
+                                "LIS",
+                                "certifications"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"aircraftModelName\": \"Airbus A320neo\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Setup Airports & Routes: HOR certified for Airbus A320neo",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Created (or already there from an earlier run)', function () {",
+                                    "    pm.expect(pm.response.code).to.be.oneOf([200, 201, 400, 409]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{airports_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{airports_routes_service_url}}/api/airports/HOR/certifications",
+                            "host": [
+                                "{{airports_routes_service_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "airports",
+                                "HOR",
+                                "certifications"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"aircraftModelName\": \"Airbus A320neo\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Login on Flight Operations (orchestrator)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('200', function () { pm.response.to.have.status(200); });",
+                                    "pm.collectionVariables.set('fo_token', pm.response.json().token);"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{flight_operations_url}}/api/auth/login",
+                            "host": [
+                                "{{flight_operations_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "auth",
+                                "login"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"username\": \"admin\",\n    \"password\": \"{{fo_admin_password}}\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "SFO success: TP1234 OPO-LIS with CS-TKA 08:00-09:00",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "var d = new Date(Date.UTC(2031 + Math.floor(Math.random() * 50), Math.floor(Math.random() * 12), 1 + Math.floor(Math.random() * 27)));",
+                                    "pm.collectionVariables.set('sfo_day', d.toISOString().substring(0, 10));"
+                                ]
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('202 Accepted: saga started (T1 done, T2 sent)', function () { pm.response.to.have.status(202); });",
+                                    "var r = pm.response.json();",
+                                    "pm.test('Flight designator (variant A1) and PENDING', function () {",
+                                    "    pm.expect(r.flightDesignator).to.match(/^TP[0-9]+-[0-9]{8}$/);",
+                                    "    pm.expect(r.status).to.eql('PENDING');",
+                                    "});",
+                                    "pm.collectionVariables.set('sfo_last', r.flightDesignator);",
+                                    "pm.collectionVariables.set('sfo_saga_' + 'TP1234', r.saga.sagaId);"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{fo_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{flight_operations_url}}/api/v3/flight-operations",
+                            "host": [
+                                "{{flight_operations_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v3",
+                                "flight-operations"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"flightNumber\": \"TP1234\",\n    \"originIataCode\": \"OPO\",\n    \"destinationIataCode\": \"LIS\",\n    \"aircraftRegistration\": \"CS-TKA\",\n    \"departureDateTime\": \"{{sfo_day}}T08:00:00Z\",\n    \"arrivalDateTime\": \"{{sfo_day}}T09:00:00Z\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Success path: T1 -> T2 slot -> T3 aircraft -> T4 SCHEDULED",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "// the saga is asynchronous: ask again until it ends (up to 20 s)",
+                                    "var url = pm.request.url.toString(), auth = pm.request.headers.get('Authorization');",
+                                    "function check(r) {",
+                                    "    pm.test('Flight operation SCHEDULED, saga COMPLETED', function () {",
+                                    "        pm.expect(r.status).to.eql('SCHEDULED');",
+                                    "        pm.expect(r.saga.state).to.eql('COMPLETED');",
+                                    "    });",
+                                    "    console.log('SFO', r.flightDesignator, r.status, JSON.stringify(r.saga));",
+                                    "}",
+                                    "function poll(left, r) {",
+                                    "    if (r.saga && (r.saga.state === 'COMPLETED' || r.saga.state === 'REJECTED') || left === 0) { check(r); return; }",
+                                    "    setTimeout(function () {",
+                                    "        pm.sendRequest({url: url, method: 'GET', header: {Authorization: auth}}, function (e, res) { poll(left - 1, res.json()); });",
+                                    "    }, 1000);",
+                                    "}",
+                                    "poll(20, pm.response.json());"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{fo_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{flight_operations_url}}/api/v3/flight-operations/{{sfo_last}}",
+                            "host": [
+                                "{{flight_operations_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v3",
+                                "flight-operations",
+                                "{{sfo_last}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Idempotent: the same request returns the same saga",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Same saga, no second flight operation', function () {",
+                                    "    pm.expect(pm.response.json().saga.sagaId).to.eql(pm.collectionVariables.get('sfo_saga_TP1234'));",
+                                    "    pm.expect(pm.response.json().status).to.eql('SCHEDULED');",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{fo_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{flight_operations_url}}/api/v3/flight-operations",
+                            "host": [
+                                "{{flight_operations_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v3",
+                                "flight-operations"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"flightNumber\": \"TP1234\",\n    \"originIataCode\": \"OPO\",\n    \"destinationIataCode\": \"LIS\",\n    \"aircraftRegistration\": \"CS-TKA\",\n    \"departureDateTime\": \"{{sfo_day}}T08:00:00Z\",\n    \"arrivalDateTime\": \"{{sfo_day}}T09:00:00Z\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "SFO rule R2: TP2000 OPO-HOR (runway 1700 m < 1950 m of the A320neo)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('202 Accepted: saga started (T1 done, T2 sent)', function () { pm.response.to.have.status(202); });",
+                                    "var r = pm.response.json();",
+                                    "pm.test('Flight designator (variant A1) and PENDING', function () {",
+                                    "    pm.expect(r.flightDesignator).to.match(/^TP[0-9]+-[0-9]{8}$/);",
+                                    "    pm.expect(r.status).to.eql('PENDING');",
+                                    "});",
+                                    "pm.collectionVariables.set('sfo_last', r.flightDesignator);",
+                                    "pm.collectionVariables.set('sfo_saga_' + 'TP2000', r.saga.sagaId);"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{fo_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{flight_operations_url}}/api/v3/flight-operations",
+                            "host": [
+                                "{{flight_operations_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v3",
+                                "flight-operations"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"flightNumber\": \"TP2000\",\n    \"originIataCode\": \"OPO\",\n    \"destinationIataCode\": \"HOR\",\n    \"aircraftRegistration\": \"CS-TKA\",\n    \"departureDateTime\": \"{{sfo_day}}T12:00:00Z\",\n    \"arrivalDateTime\": \"{{sfo_day}}T14:00:00Z\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Rejected in T2 (RUNWAY_TOO_SHORT): T1 compensated",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "// the saga is asynchronous: ask again until it ends (up to 20 s)",
+                                    "var url = pm.request.url.toString(), auth = pm.request.headers.get('Authorization');",
+                                    "function check(r) {",
+                                    "    pm.test('Flight operation REJECTED, saga REJECTED', function () {",
+                                    "        pm.expect(r.status).to.eql('REJECTED');",
+                                    "        pm.expect(r.saga.state).to.eql('REJECTED');",
+                                    "    });",
+                                    "    pm.test('Rejected in T2 with RUNWAY_TOO_SHORT', function () {",
+                                    "        pm.expect(r.saga.failedStep).to.eql('T2');",
+                                    "        pm.expect(r.saga.reasonCode).to.eql('RUNWAY_TOO_SHORT');",
+                                    "    });",
+                                    "    console.log('SFO', r.flightDesignator, r.status, JSON.stringify(r.saga));",
+                                    "}",
+                                    "function poll(left, r) {",
+                                    "    if (r.saga && (r.saga.state === 'COMPLETED' || r.saga.state === 'REJECTED') || left === 0) { check(r); return; }",
+                                    "    setTimeout(function () {",
+                                    "        pm.sendRequest({url: url, method: 'GET', header: {Authorization: auth}}, function (e, res) { poll(left - 1, res.json()); });",
+                                    "    }, 1000);",
+                                    "}",
+                                    "poll(20, pm.response.json());"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{fo_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{flight_operations_url}}/api/v3/flight-operations/{{sfo_last}}",
+                            "host": [
+                                "{{flight_operations_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v3",
+                                "flight-operations",
+                                "{{sfo_last}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "SFO turnaround: TP1235 with CS-TKA at 09:20, 20 min after TP1234 lands",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('202 Accepted: saga started (T1 done, T2 sent)', function () { pm.response.to.have.status(202); });",
+                                    "var r = pm.response.json();",
+                                    "pm.test('Flight designator (variant A1) and PENDING', function () {",
+                                    "    pm.expect(r.flightDesignator).to.match(/^TP[0-9]+-[0-9]{8}$/);",
+                                    "    pm.expect(r.status).to.eql('PENDING');",
+                                    "});",
+                                    "pm.collectionVariables.set('sfo_last', r.flightDesignator);",
+                                    "pm.collectionVariables.set('sfo_saga_' + 'TP1235', r.saga.sagaId);"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{fo_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{flight_operations_url}}/api/v3/flight-operations",
+                            "host": [
+                                "{{flight_operations_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v3",
+                                "flight-operations"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"flightNumber\": \"TP1235\",\n    \"originIataCode\": \"OPO\",\n    \"destinationIataCode\": \"LIS\",\n    \"aircraftRegistration\": \"CS-TKA\",\n    \"departureDateTime\": \"{{sfo_day}}T09:20:00Z\",\n    \"arrivalDateTime\": \"{{sfo_day}}T10:20:00Z\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Rejected in T3 (TURNAROUND_CONFLICT): T2 compensated (slot released), then T1",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "// the saga is asynchronous: ask again until it ends (up to 20 s)",
+                                    "var url = pm.request.url.toString(), auth = pm.request.headers.get('Authorization');",
+                                    "function check(r) {",
+                                    "    pm.test('Flight operation REJECTED, saga REJECTED', function () {",
+                                    "        pm.expect(r.status).to.eql('REJECTED');",
+                                    "        pm.expect(r.saga.state).to.eql('REJECTED');",
+                                    "    });",
+                                    "    pm.test('Rejected in T3 with TURNAROUND_CONFLICT', function () {",
+                                    "        pm.expect(r.saga.failedStep).to.eql('T3');",
+                                    "        pm.expect(r.saga.reasonCode).to.eql('TURNAROUND_CONFLICT');",
+                                    "    });",
+                                    "    console.log('SFO', r.flightDesignator, r.status, JSON.stringify(r.saga));",
+                                    "}",
+                                    "function poll(left, r) {",
+                                    "    if (r.saga && (r.saga.state === 'COMPLETED' || r.saga.state === 'REJECTED') || left === 0) { check(r); return; }",
+                                    "    setTimeout(function () {",
+                                    "        pm.sendRequest({url: url, method: 'GET', header: {Authorization: auth}}, function (e, res) { poll(left - 1, res.json()); });",
+                                    "    }, 1000);",
+                                    "}",
+                                    "poll(20, pm.response.json());"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{fo_token}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{flight_operations_url}}/api/v3/flight-operations/{{sfo_last}}",
+                            "host": [
+                                "{{flight_operations_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v3",
+                                "flight-operations",
+                                "{{sfo_last}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Without JWT the saga cannot be started",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('401', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{flight_operations_url}}/api/v3/flight-operations",
+                            "host": [
+                                "{{flight_operations_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v3",
+                                "flight-operations"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"flightNumber\": \"TP9999\",\n    \"originIataCode\": \"OPO\",\n    \"destinationIataCode\": \"LIS\",\n    \"aircraftRegistration\": \"CS-TKA\",\n    \"departureDateTime\": \"{{sfo_day}}T20:00:00Z\",\n    \"arrivalDateTime\": \"{{sfo_day}}T21:00:00Z\"\n}"
+                        }
+                    }
+                }
+            ]
         }
     ],
     "event": [
@@ -4989,9 +5881,10 @@
                 "exec": [
                     "// Keycloak mode (environment \"AISafe Kubernetes\", auth_mode = keycloak): /api/auth/login is closed there, so each",
                     "// login request is turned into a Keycloak token request (password grant, client aisafe-postman) for the matching",
-                    "// demo user. The tests of the login read \"token\" or \"access_token\", so they work in both modes.",
+                    "// demo user (also on Airports & Routes). Flight Operations keeps its own login. The tests of the login read",
+                    "// \"token\" or \"access_token\", so they work in both modes.",
                     "if (pm.variables.get('auth_mode') === 'keycloak' && pm.request.url.toString().indexOf('/api/auth/login') >= 0",
-                    "        && pm.request.url.toString().indexOf(':8092') < 0) {",
+                    "        && pm.request.url.toString().indexOf('flight_operations_url') < 0 && pm.request.url.toString().indexOf(':8071') < 0) {",
                     "    var body = {};",
                     "    try { body = JSON.parse(pm.request.body.raw); } catch (e) {}",
                     "    var users = {admin: 'admin1', atcc: 'planner1', planner: 'planner1', technician: 'engineer1',",
