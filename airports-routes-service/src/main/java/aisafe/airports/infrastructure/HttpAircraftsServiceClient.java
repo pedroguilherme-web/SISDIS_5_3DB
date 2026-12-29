@@ -32,8 +32,16 @@ public class HttpAircraftsServiceClient implements AircraftsServiceClient {
         Exception lastFailure = null;
         for (String baseUrl : instanceUrls) {
             try {
-                ResponseEntity<String> response = restTemplate.getForEntity(
+                // zero trust: the caller's token goes with the call (the Aircraft service requires it with OAuth2)
+                org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+                String authorization = currentAuthorization();
+                if (authorization != null) {
+                    headers.set(org.springframework.http.HttpHeaders.AUTHORIZATION, authorization);
+                }
+                ResponseEntity<String> response = restTemplate.exchange(
                         baseUrl + "/api/aircraftModels/{name}",
+                        org.springframework.http.HttpMethod.GET,
+                        new org.springframework.http.HttpEntity<>(headers),
                         String.class,
                         modelName.getName()
                 );
@@ -46,5 +54,13 @@ public class HttpAircraftsServiceClient implements AircraftsServiceClient {
             }
         }
         throw new IllegalStateException("All aircrafts service instances are unavailable", lastFailure);
+    }
+
+    private static String currentAuthorization() {
+        var attributes = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (attributes instanceof org.springframework.web.context.request.ServletRequestAttributes servlet) {
+            return servlet.getRequest().getHeader(org.springframework.http.HttpHeaders.AUTHORIZATION);
+        }
+        return null;
     }
 }
