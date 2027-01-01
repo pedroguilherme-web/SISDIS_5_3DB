@@ -11,7 +11,6 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -53,9 +52,34 @@ public class Bootstrap implements ApplicationRunner {
         this.passwordEncoder = passwordEncoder;
     }
 
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setTransactionManager(org.springframework.transaction.PlatformTransactionManager transactionManager) {
+        this.transactionManager = transactionManager;
+    }
+
+    /**
+     * Seeds the database once. With a database shared by the replicas (Assignment 3), two replicas that start
+     * at the same time may both try to seed: the second one fails on a unique key and just keeps the data
+     * seeded by the first.
+     */
     @Override
-    @Transactional
     public void run(ApplicationArguments args) {
+        if (transactionManager == null) {
+            seed();
+            return;
+        }
+        try {
+            new org.springframework.transaction.support.TransactionTemplate(transactionManager)
+                    .executeWithoutResult(status -> seed());
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            org.slf4j.LoggerFactory.getLogger(Bootstrap.class)
+                    .info("Seed data already created by another replica: {}", ex.getMostSpecificCause().getMessage());
+        }
+    }
+
+    private void seed() {
         // Bootstrap security users
         if (userRepository.count() == 0) {
             userRepository.save(new User("admin", passwordEncoder.encode("admin123"), Role.ADMIN));
@@ -63,16 +87,20 @@ public class Bootstrap implements ApplicationRunner {
             userRepository.save(new User("atcc", passwordEncoder.encode("atcc123"), Role.ATCC));
             userRepository.save(new User("technician", passwordEncoder.encode("technician123"), Role.MAINTENANCE_TECHNICIAN));
             userRepository.save(new User("supervisor", passwordEncoder.encode("supervisor123"), Role.MAINTENANCE_SUPERVISOR));
+            // A3 roles, for the legacy login (with Keycloak the users and roles live in the realm)
+            userRepository.save(new User("planner", passwordEncoder.encode("planner123"), Role.FLIGHT_PLANNER));
+            userRepository.save(new User("engineer", passwordEncoder.encode("engineer123"), Role.MAINTENANCE_ENGINEER));
+            userRepository.save(new User("auditor", passwordEncoder.encode("auditor123"), Role.AUDITOR));
         }
 
         // Bootstrap aircraft models
         if (aircraftModelRepository.count() == 0) {
             aircraftModelRepository.save(new AircraftModel("Airbus A320neo", Manufacturer.AIRBUS, 24210.0, 6570.0,
-                    828.0, null, 240));
+                    828.0, null, 240, 1950));
             aircraftModelRepository.save(new AircraftModel("Boeing 737 MAX", Manufacturer.BOEING, 25941.0, 6570.0,
-                    839.0, null, 300));
+                    839.0, null, 300, 2500));
             aircraftModelRepository.save(new AircraftModel("Embraer E195-E2", Manufacturer.EMBRAER, 13000.0, 4260.0,
-                    829.0, null, 146));
+                    829.0, null, 146, 1970));
         }
 
         // Bootstrap aircraft fleet

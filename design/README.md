@@ -202,3 +202,33 @@ All diagrams are written in standard PlantUML using the official C4-PlantUML lib
 * **IntelliJ IDEA / VS Code:** Install the *PlantUML* plugin to preview `.puml` files with real-time rendering.
 * **Online Rendering:** Paste the diagram content into any PlantUML viewer (e.g. [PlantText](https://www.planttext.com/) or [PlantUML Web Server](http://www.plantuml.com/plantuml/uml/)).
 * **Automated Test Suite:** CQRS projections, readiness state transitions, and event listeners are validated 100% green by tests in `AircraftReadModelTest`, `AircraftProjectionListenerTest`, and `FleetReadModelControllerTest` (12 tests total).
+
+
+---
+
+## Assignment 3 documents (Aircraft & Maintenance)
+
+| Document | Content |
+|---|---|
+| `ASSIGNMENT3_PARAMETERS_AND_VARIANTS.md` | Table 1 with the calculations for G = 5 and the variants R2, A1, F0, D1, Q1 |
+| `ASSIGNMENT3_SFO_SAGA.md` | SFO Saga orchestrator in Flight Operations: steps, messages, state machine, sequence diagram |
+| `ASSIGNMENT3_EVENT_SOURCING_SAGA_T3.md` | event store, snapshots, temporal query, upcasting, projections, step T3, countermeasures, idempotency |
+| `ASSIGNMENT3_GAUM_SAGA.md` | design of the choreographed GAUM Saga and comparison with the SFO orchestration |
+| `ASSIGNMENT3_OBSERVABILITY.md` | logs, metrics, traces, health checks, alerts |
+| `ASSIGNMENT3_RESILIENCE.md` | resilience table and failure experiments |
+| `ASSIGNMENT3_SECURITY.md` | access-control matrix, authentication flows, mTLS, certificates, secrets |
+| `ASSIGNMENT3_DEPLOYMENT_GOVERNANCE.md` | Kubernetes deployment view, CI/CD, contracts, SLIs/SLOs, load test |
+| `ASSIGNMENT3_QUALITY_ISO25010.md` | quality attribute scenarios (Q1 + reliability + security) |
+| `adr/ADR-001` ... `ADR-008` | architecture decision records |
+
+### Assignment 3 diagrams (PlantUML)
+
+| Diagram | File |
+|---|---|
+| C4 level 2 - containers in Kubernetes | [`design/diagrams/c4/_level2/_containers_a3.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/_level2/_containers_a3.puml) |
+| C4 level 3 - SFO Saga orchestrator | [`design/diagrams/c4/_level3/_components_sfo_orchestrator.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/_level3/_components_sfo_orchestrator.puml) |
+| Deployment view (Kubernetes) | [`design/diagrams/c4/deployment/_kubernetes.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/deployment/_kubernetes.puml) |
+| SFO Saga - state machine | [`design/diagrams/c4/state/_sfo_saga.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/state/_sfo_saga.puml) |
+| SFO Saga - success path | [`design/diagrams/c4/sequence/_sfo/_success.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/sequence/_sfo/_success.puml) |
+| SFO Saga - compensation path | [`design/diagrams/c4/sequence/_sfo/_compensation.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/sequence/_sfo/_compensation.puml) |
+| GAUM Saga - choreography | [`design/diagrams/c4/sequence/_gaum/_choreography.puml`](file:///c:/Users/marti/SISDIS_5_2DB/design/diagrams/c4/sequence/_gaum/_choreography.puml) |

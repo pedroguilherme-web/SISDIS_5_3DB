@@ -1,0 +1,96 @@
+{
+  "realm": "aisafe",
+  "enabled": true,
+  "accessTokenLifespan": 900,
+  "sslRequired": "external",
+  "roles": {
+    "realm": [
+      {"name": "ADMIN", "description": "Administration, dead letter queues, projections"},
+      {"name": "FLIGHT_PLANNER", "description": "Schedules flight operations (SFO Saga), manages aircraft and routes"},
+      {"name": "MAINTENANCE_ENGINEER", "description": "Manages maintenance records, templates and parts"},
+      {"name": "AUDITOR", "description": "Read-only access, including the event history of aircraft"},
+      {"name": "SERVICE", "description": "Internal service accounts (client credentials)"}
+    ]
+  },
+  "clientScopes": [
+    {
+      "name": "aisafe-audiences",
+      "protocol": "openid-connect",
+      "attributes": {"include.in.token.scope": "false"},
+      "protocolMappers": [
+        {"name": "realm-roles", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-realm-role-mapper",
+         "config": {"claim.name": "realm_access.roles", "multivalued": "true", "jsonType.label": "String",
+                    "access.token.claim": "true", "id.token.claim": "false", "userinfo.token.claim": "false"}},
+        {"name": "username", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-property-mapper",
+         "config": {"user.attribute": "username", "claim.name": "preferred_username", "jsonType.label": "String",
+                    "access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true"}},
+        {"name": "aud-aircraft", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+         "config": {"included.client.audience": "aircraft-maintenance-service", "access.token.claim": "true"}},
+        {"name": "aud-airports", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+         "config": {"included.client.audience": "airports-routes-service", "access.token.claim": "true"}},
+        {"name": "aud-flights", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+         "config": {"included.client.audience": "flight-operations-service", "access.token.claim": "true"}}
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "aircraft-maintenance-service",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${AIRCRAFT_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["aisafe-audiences", "roles"]
+    },
+    {
+      "clientId": "airports-routes-service",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${AIRPORTS_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["aisafe-audiences", "roles"]
+    },
+    {
+      "clientId": "flight-operations-service",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${FLIGHTS_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["aisafe-audiences", "roles"]
+    },
+    {
+      "clientId": "aisafe-postman",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "defaultClientScopes": ["aisafe-audiences", "roles", "profile"]
+    }
+  ],
+  "users": [
+    {"username": "service-account-aircraft-maintenance-service", "enabled": true,
+     "serviceAccountClientId": "aircraft-maintenance-service", "realmRoles": ["SERVICE"]},
+    {"username": "service-account-airports-routes-service", "enabled": true,
+     "serviceAccountClientId": "airports-routes-service", "realmRoles": ["SERVICE"]},
+    {"username": "service-account-flight-operations-service", "enabled": true,
+     "serviceAccountClientId": "flight-operations-service", "realmRoles": ["SERVICE", "FLIGHT_PLANNER"]},
+    {"username": "admin1", "enabled": true, "email": "admin1@aisafe.local", "emailVerified": true,
+     "firstName": "Admin", "lastName": "Demo", "realmRoles": ["ADMIN"],
+     "credentials": [{"type": "password", "value": "${DEMO_ADMIN_PASSWORD}", "temporary": false}]},
+    {"username": "planner1", "enabled": true, "email": "planner1@aisafe.local", "emailVerified": true,
+     "firstName": "Planner", "lastName": "Demo", "realmRoles": ["FLIGHT_PLANNER"],
+     "credentials": [{"type": "password", "value": "${DEMO_PLANNER_PASSWORD}", "temporary": false}]},
+    {"username": "engineer1", "enabled": true, "email": "engineer1@aisafe.local", "emailVerified": true,
+     "firstName": "Engineer", "lastName": "Demo", "realmRoles": ["MAINTENANCE_ENGINEER"],
+     "credentials": [{"type": "password", "value": "${DEMO_ENGINEER_PASSWORD}", "temporary": false}]},
+    {"username": "auditor1", "enabled": true, "email": "auditor1@aisafe.local", "emailVerified": true,
+     "firstName": "Auditor", "lastName": "Demo", "realmRoles": ["AUDITOR"],
+     "credentials": [{"type": "password", "value": "${DEMO_AUDITOR_PASSWORD}", "temporary": false}]}
+  ]
+}

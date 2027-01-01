@@ -1,0 +1,28 @@
+# Configuration of Airports & Routes for this cluster (namespace aisafe, Keycloak of the realm aisafe).
+# The Deployment and Service are the ones in airports-routes-service/k8s.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: airports-routes-config
+  namespace: aisafe
+data:
+  SERVER_PORT: "8092"
+  SPRING_PROFILES_ACTIVE: "k8s,jpa"
+  AMQP_ENABLED: "true"
+  RABBITMQ_HOST: "rabbitmq"
+  RABBITMQ_PORT: "5672"
+  OAUTH2_ENABLED: "true"
+  JWT_ISSUER_URI: "http://keycloak:8080/realms/aisafe"
+  JWT_AUDIENCE: "airports-routes-service"
+  AIRCRAFTS_SERVICE_URLS: "http://aircraft-maintenance:8081"
+  FLIGHTS_SERVICE_URLS: "http://flight-operations:8071"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+  # OpenTelemetry agent -> collector -> Jaeger (traces)
+  JAVA_TOOL_OPTIONS: "-javaagent:/app/opentelemetry-javaagent.jar"
+  OTEL_SERVICE_NAME: "airports-routes-service"
+  OTEL_EXPORTER_OTLP_PROTOCOL: "http/protobuf"
+  OTEL_METRICS_EXPORTER: "none"
+  OTEL_LOGS_EXPORTER: "none"
+  OTEL_PROPAGATORS: "tracecontext,baggage"
+  AISAFE_FAULT_LATENCY_MS: "0"
+  DEPARTURE_SLOT_HOURLY_CAPACITY: "10"

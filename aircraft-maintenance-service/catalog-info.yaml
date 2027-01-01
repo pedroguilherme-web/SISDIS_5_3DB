@@ -1,0 +1,78 @@
+# A3 WP5 - service catalogue (Backstage format; Backstage itself is not deployed)
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: aisafe-aircraft-maintenance
+  title: Aircraft & Maintenance service
+  description: Aircraft models, aircraft instances (event sourced), maintenance and step T3 of the SFO Saga
+  annotations:
+    github.com/project-slug: pedroguilherme-web/SISDIS_5_2DB
+    backstage.io/techdocs-ref: dir:../design
+    aisafe.io/slo: design/ASSIGNMENT3_DEPLOYMENT_GOVERNANCE.md#4-slis-and-slos
+  tags: [java, spring-boot, event-sourcing, saga, grpc]
+spec:
+  type: service
+  lifecycle: production
+  owner: user:martim690
+  system: aisafe-flight-management
+  providesApis:
+    - aisafe-aircraft-maintenance-http-v3
+    - aisafe-aircraft-catalog-grpc-v1
+    - aisafe-saga-t3-messages
+  consumesApis:
+    - aisafe-flight-operations-http
+    - aisafe-airports-routes-http-v3
+  dependsOn:
+    - resource:aisafe-postgresql-aircraft
+    - resource:aisafe-rabbitmq
+    - resource:aisafe-keycloak
+    - resource:aisafe-otel-collector
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: aisafe-aircraft-maintenance-http-v3
+  description: External REST API (v1 commands, v2 CQRS fleet view, v3 event sourcing)
+spec:
+  type: openapi
+  lifecycle: production
+  owner: user:martim690
+  system: aisafe-flight-management
+  definition:
+    $text: ./src/main/resources/openapi.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: aisafe-aircraft-catalog-grpc-v1
+  description: Internal gRPC Aircraft Catalog (model data and minimum runway length for rule R2)
+spec:
+  type: grpc
+  lifecycle: production
+  owner: user:martim690
+  system: aisafe-flight-management
+  definition:
+    $text: ./src/main/proto/aircraft_catalog.proto
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: aisafe-saga-t3-messages
+  description: AMQP messages of step T3 of the SFO Saga (commands, compensations and replies on aisafe.saga)
+spec:
+  type: asyncapi
+  lifecycle: production
+  owner: user:martim690
+  system: aisafe-flight-management
+  definition:
+    $text: ./src/test/resources/pacts/sfo-orchestrator-aircraft-maintenance-t3.json
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: aisafe-postgresql-aircraft
+  description: PostgreSQL database of the Aircraft & Maintenance service (event store, saga state, read model)
+spec:
+  type: database
+  owner: user:martim690
+  system: aisafe-flight-management

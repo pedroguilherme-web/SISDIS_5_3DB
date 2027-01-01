@@ -1,0 +1,74 @@
+# Flight Operations: orchestrator of the SFO Saga. 2 replicas share PostgreSQL and the reply queue.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flight-operations-config
+  namespace: aisafe
+data:
+  SPRING_PROFILES_ACTIVE: "jpa,k8s"
+  SERVER_PORT: "8071"
+  AMQP_ENABLED: "true"
+  RABBITMQ_HOST: "rabbitmq"
+  RABBITMQ_PORT: "5672"
+  AIRCRAFT_GRPC_HOST: "aircraft-maintenance"
+  AIRCRAFT_GRPC_PORT: "9091"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+  # OpenTelemetry agent -> collector -> Jaeger (traces)
+  JAVA_TOOL_OPTIONS: "-javaagent:/app/opentelemetry-javaagent.jar"
+  OTEL_SERVICE_NAME: "flight-operations-service"
+  OTEL_EXPORTER_OTLP_PROTOCOL: "http/protobuf"
+  OTEL_METRICS_EXPORTER: "none"
+  OTEL_LOGS_EXPORTER: "none"
+  OTEL_PROPAGATORS: "tracecontext,baggage"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flight-operations
+  namespace: aisafe
+  labels: {app: flight-operations}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: flight-operations}
+  template:
+    metadata:
+      labels: {app: flight-operations}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8071"
+        prometheus.io/path: "/actuator/prometheus"
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001}
+      containers:
+        - name: flight-operations
+          image: aisafe/flight-operations:assignment3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8071}
+          envFrom:
+            - configMapRef: {name: flight-operations-config}
+            - secretRef: {name: flight-operations-secrets}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 20
+          resources:
+            requests: {cpu: "250m", memory: "512Mi"}
+            limits: {cpu: "1", memory: "1Gi"}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flight-operations
+  namespace: aisafe
+spec:
+  selector: {app: flight-operations}
+  ports:
+    - {name: http, port: 8071, targetPort: http}

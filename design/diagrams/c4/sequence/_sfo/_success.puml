@@ -1,0 +1,36 @@
+@startuml _success
+autonumber
+skinparam ResponseMessageBelowArrow true
+
+title SFO Saga - success path (T1 -> T2 -> T3 -> T4)
+
+actor "Flight planner" as P
+box "Flight Operations (orchestrator)" #EBF5FB
+    participant "FlightOperationV3Controller" as Ctrl
+    participant "SfoSagaOrchestrator" as Orch
+    database "postgres-flights" as FDB
+end box
+box "Message Broker" #FCF3CF
+    queue "aisafe.saga" as MQ
+end box
+participant "Airports & Routes\n(SagaT2Service)" as AR
+participant "Aircraft & Maintenance\n(SagaT3Service)" as AM
+
+P -> Ctrl : POST /api/v3/flight-operations (JWT)
+Ctrl -> Orch : start(request)
+Orch -> AM : gRPC GetAircraft (model, minimum runway)
+AM --> Orch : A320neo, 1950 m
+Orch -> FDB : T1 flight operation PENDING + saga AWAITING_T2 (1 transaction)
+Ctrl --> P : 202 Accepted (TP1234-20261229)
+Orch -> MQ : T2 command (after commit, traceparent)
+MQ -> AR : saga.t2.airports-routes.command
+AR -> AR : route active, certified, rule R2, reserve slot
+AR -> MQ : T2 COMPLETED
+MQ -> Orch : aisafe.saga.sfo.replies
+Orch -> MQ : T3 command
+MQ -> AM : saga.t3.aircraft-maintenance.command
+AM -> AM : available, no maintenance, turnaround 35 min\nappend AircraftReserved (expected version)
+AM -> MQ : T3 COMPLETED
+MQ -> Orch : reply
+Orch -> FDB : T4 flight operation SCHEDULED, saga COMPLETED
+@enduml

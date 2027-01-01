@@ -1,0 +1,117 @@
+# Logs: Fluent Bit (DaemonSet) reads the container logs (JSON lines) and sends them to Loki; Grafana queries Loki.
+# Query example in Grafana > Explore > Loki:  {app="aircraft-maintenance"} | json | sagaId="saga-1"
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loki
+  namespace: aisafe
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: loki}
+  template:
+    metadata:
+      labels: {app: loki}
+    spec:
+      containers:
+        - name: loki
+          image: grafana/loki:3.2.1
+          args: ["-config.file=/etc/loki/local-config.yaml"]
+          ports:
+            - {name: http, containerPort: 3100}
+          resources:
+            requests: {cpu: "50m", memory: "128Mi"}
+            limits: {cpu: "500m", memory: "512Mi"}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: loki
+  namespace: aisafe
+spec:
+  selector: {app: loki}
+  ports:
+    - {name: http, port: 3100}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fluent-bit
+  namespace: aisafe
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: aisafe-fluent-bit
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "namespaces"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: aisafe-fluent-bit
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: aisafe-fluent-bit}
+subjects:
+  - {kind: ServiceAccount, name: fluent-bit, namespace: aisafe}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fluent-bit-config
+  namespace: aisafe
+data:
+  fluent-bit.conf: |
+    [SERVICE]
+        Flush        2
+        Parsers_File parsers.conf
+    [INPUT]
+        Name   tail
+        Path   /var/log/containers/*_aisafe_*.log
+        Tag    kube.*
+        multiline.parser cri, docker
+    [FILTER]
+        Name      kubernetes
+        Match     kube.*
+        Merge_Log On
+        Keep_Log  Off
+    [OUTPUT]
+        Name        loki
+        Match       kube.*
+        Host        loki
+        Port        3100
+        labels      job=fluent-bit, app=$kubernetes['labels']['app'], pod=$kubernetes['pod_name']
+        line_format json
+  parsers.conf: |
+    [PARSER]
+        Name   json
+        Format json
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: fluent-bit
+  namespace: aisafe
+spec:
+  selector:
+    matchLabels: {app: fluent-bit}
+  template:
+    metadata:
+      labels: {app: fluent-bit}
+    spec:
+      serviceAccountName: fluent-bit
+      containers:
+        - name: fluent-bit
+          image: fluent/fluent-bit:3.1.9
+          resources:
+            requests: {cpu: "20m", memory: "32Mi"}
+            limits: {cpu: "200m", memory: "128Mi"}
+          volumeMounts:
+            - {name: varlog, mountPath: /var/log, readOnly: true}
+            - {name: config, mountPath: /fluent-bit/etc/}
+      volumes:
+        - name: varlog
+          hostPath: {path: /var/log}
+        - name: config
+          configMap: {name: fluent-bit-config}

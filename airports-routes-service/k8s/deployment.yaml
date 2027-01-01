@@ -11,6 +11,10 @@ spec:
     metadata:
       labels:
         app: airports-routes
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8092"
+        prometheus.io/path: "/actuator/prometheus"
     spec:
       securityContext:
         runAsNonRoot: true

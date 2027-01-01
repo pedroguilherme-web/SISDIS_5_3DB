@@ -1,0 +1,57 @@
+# Keycloak (OAuth2 authorisation server). The realm is imported at start; client secrets and the demo user
+# passwords are ${...} placeholders filled from the Secret keycloak-secrets (never in Git).
+# Create the ConfigMap with: kubectl -n aisafe create configmap keycloak-realm --from-file=k8s/infra/keycloak/realm-aisafe.json
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  namespace: aisafe
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: keycloak
+  template:
+    metadata:
+      labels:
+        app: keycloak
+    spec:
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.0
+          args: ["start-dev", "--import-realm", "--health-enabled=true", "--hostname=http://keycloak:8080", "--hostname-backchannel-dynamic=false"]
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: management, containerPort: 9000}
+          envFrom:
+            - secretRef:
+                name: keycloak-secrets
+          env:
+            - name: KC_HTTP_PORT
+              value: "8080"
+          readinessProbe:
+            httpGet: {path: /health/ready, port: management}
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests: {cpu: "250m", memory: "512Mi"}
+            limits: {cpu: "1", memory: "1Gi"}
+          volumeMounts:
+            - name: realm
+              mountPath: /opt/keycloak/data/import
+              readOnly: true
+      volumes:
+        - name: realm
+          configMap:
+            name: keycloak-realm
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  namespace: aisafe
+spec:
+  selector:
+    app: keycloak
+  ports:
+    - {name: http, port: 8080}

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  service and instance (springProperty, context scope) are added to every entry.
+  A3 WP2: structured JSON logs (one JSON object per line) for Loki/Fluent Bit. Every entry has the
+  trace id and the saga id (MDC), so a whole SFO Saga can be found in the logs by its sagaId.
+  Run with the profile "plain-logs" to get readable lines in the IDE.
+-->
+<configuration>
+    <springProperty scope="context" name="service" source="spring.application.name" defaultValue="aircraft-maintenance-service"/>
+    <springProperty scope="context" name="instance" source="aisafe.messaging.instance-id" defaultValue="aircraft"/>
+
+    <springProfile name="!plain-logs">
+        <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+                <includeMdcKeyName>traceId</includeMdcKeyName>
+                <includeMdcKeyName>spanId</includeMdcKeyName>
+                <includeMdcKeyName>trace_id</includeMdcKeyName>
+                <includeMdcKeyName>sagaId</includeMdcKeyName>
+            </encoder>
+        </appender>
+        <root level="${LOG_LEVEL:-INFO}">
+            <appender-ref ref="JSON"/>
+        </root>
+    </springProfile>
+
+    <springProfile name="plain-logs">
+        <appender name="PLAIN" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <pattern>%d{HH:mm:ss.SSS} %-5level [%X{traceId:-}] [saga=%X{sagaId:-}] %logger{30} - %msg%n</pattern>
+            </encoder>
+        </appender>
+        <root level="${LOG_LEVEL:-INFO}">
+            <appender-ref ref="PLAIN"/>
+        </root>
+    </springProfile>
+</configuration>

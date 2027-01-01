@@ -1,0 +1,65 @@
+# Grafana with Prometheus, Loki and Jaeger as data sources and the Aircraft & Maintenance dashboard.
+# The admin password comes from the Secret grafana-credentials.
+# Dashboard ConfigMap: kubectl -n aisafe create configmap grafana-dashboards \
+#   --from-file=k8s/infra/observability/grafana-dashboard-aircraft.json
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-provisioning
+  namespace: aisafe
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - {name: Prometheus, uid: prometheus, type: prometheus, access: proxy, url: http://prometheus:9090, isDefault: true}
+      - {name: Loki, uid: loki, type: loki, access: proxy, url: http://loki:3100}
+      - {name: Jaeger, uid: jaeger, type: jaeger, access: proxy, url: http://jaeger:16686}
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - {name: aisafe, folder: AISafe, type: file, options: {path: /var/lib/grafana/dashboards}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: aisafe
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: grafana}
+  template:
+    metadata:
+      labels: {app: grafana}
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:11.3.0
+          ports:
+            - {name: http, containerPort: 3000}
+          env:
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: grafana-credentials, key: password}
+          resources:
+            requests: {cpu: "50m", memory: "128Mi"}
+            limits: {cpu: "500m", memory: "512Mi"}
+          volumeMounts:
+            - {name: provisioning, mountPath: /etc/grafana/provisioning/datasources/datasources.yaml, subPath: datasources.yaml}
+            - {name: provisioning, mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml, subPath: dashboards.yaml}
+            - {name: dashboards, mountPath: /var/lib/grafana/dashboards}
+      volumes:
+        - name: provisioning
+          configMap: {name: grafana-provisioning}
+        - name: dashboards
+          configMap: {name: grafana-dashboards}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: aisafe
+spec:
+  selector: {app: grafana}
+  ports:
+    - {name: http, port: 3000}

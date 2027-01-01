@@ -1,5 +1,6 @@
 package aisafe.aircrafts.application;
 
+import aisafe.aircrafts.eventsourcing.AircraftHistory;
 import aisafe.shared.application.UseCase;
 import aisafe.aircrafts.application.dtos.RegisterAircraftRequest;
 import aisafe.aircrafts.application.dtos.AircraftResponse;
@@ -22,6 +23,7 @@ public class RegisterAircraftUseCase {
     private final AircraftRepository aircraftRepository;
     private final AircraftModelRepository modelRepository;
     private DomainEventPublisher eventPublisher;
+    private AircraftHistory history;
 
     public RegisterAircraftUseCase(AircraftRepository aircraftRepository, AircraftModelRepository modelRepository) {
         this.aircraftRepository = aircraftRepository;
@@ -31,6 +33,11 @@ public class RegisterAircraftUseCase {
     @Autowired
     public void setEventPublisher(DomainEventPublisher eventPublisher) {
         this.eventPublisher = eventPublisher;
+    }
+
+    @Autowired
+    public void setHistory(AircraftHistory history) {
+        this.history = history;
     }
 
     /**
@@ -65,6 +72,9 @@ public class RegisterAircraftUseCase {
                 request.features()
         );
         aircraftRepository.save(aircraft);
+        if (history != null) {
+            history.recordRegistration(aircraft);
+        }
 
         if (eventPublisher != null) {
             AircraftRegisteredEvent event = new AircraftRegisteredEvent(

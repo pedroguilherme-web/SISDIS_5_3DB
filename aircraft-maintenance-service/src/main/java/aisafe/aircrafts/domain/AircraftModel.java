@@ -9,6 +9,8 @@ public class AircraftModel {
     private Double cruisingSpeed;
     private Integer maximumSeatingCapacity;
     private AircraftModelImage image;
+    /** Shortest runway this model needs, in metres (A3 rule R2, checked by Airports & Routes in step T2). */
+    private Integer minimumRunwayLengthMeters;
 
     public AircraftModel(String modelName, Manufacturer manufacturer, Double fuelCapacity, Double maxRange, Double cruisingSpeed, AircraftModelImage image, Integer maximumSeatingCapacity) {
         if (modelName == null || modelName.isBlank()) throw new AircraftInvalidFieldException("modelName must not be blank");
@@ -24,6 +26,11 @@ public class AircraftModel {
         this.maximumSeatingCapacity = maximumSeatingCapacity;
     }
 
+    public AircraftModel(String modelName, Manufacturer manufacturer, Double fuelCapacity, Double maxRange, Double cruisingSpeed, AircraftModelImage image, Integer maximumSeatingCapacity, Integer minimumRunwayLengthMeters) {
+        this(modelName, manufacturer, fuelCapacity, maxRange, cruisingSpeed, image, maximumSeatingCapacity);
+        setMinimumRunwayLengthMeters(minimumRunwayLengthMeters);
+    }
+
     public String getModelName() { return modelName; }
     public Manufacturer getManufacturer() { return manufacturer; }
     public Double getFuelCapacity() { return fuelCapacity; }
@@ -31,6 +38,14 @@ public class AircraftModel {
     public Double getCruisingSpeed() { return cruisingSpeed; }
     public Integer getMaximumSeatingCapacity() { return maximumSeatingCapacity; }
     public AircraftModelImage getImage() { return image; }
+    public Integer getMinimumRunwayLengthMeters() { return minimumRunwayLengthMeters; }
+
+    public void setMinimumRunwayLengthMeters(Integer minimumRunwayLengthMeters) {
+        if (minimumRunwayLengthMeters != null && minimumRunwayLengthMeters <= 0) {
+            throw new AircraftInvalidFieldException("minimumRunwayLengthMeters must be greater than zero");
+        }
+        this.minimumRunwayLengthMeters = minimumRunwayLengthMeters;
+    }
 
     public void updateDetails(Double fuelCapacity, Double maxRange, Double cruisingSpeed, Integer maximumSeatingCapacity, AircraftModelImage image) {
         if (fuelCapacity != null) this.fuelCapacity = fuelCapacity;

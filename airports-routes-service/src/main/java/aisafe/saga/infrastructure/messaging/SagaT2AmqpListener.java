@@ -44,7 +44,7 @@ public class SagaT2AmqpListener {
             MDC.put("sagaId", command.sagaId() == null ? "" : command.sagaId());
 
             T2Response response = service.process(command, traceId);
-            rabbitTemplate.convertAndSend(responseExchange, responseRoutingKey, response, outgoing -> {
+            rabbitTemplate.convertAndSend(responseExchange, responseRoutingKey, toJson(response), outgoing -> {
                 outgoing.getMessageProperties().setHeader("traceparent", buildTraceParent(traceId));
                 outgoing.getMessageProperties().setHeader("x-trace-id", traceId);
                 outgoing.getMessageProperties().setHeader("x-saga-id", command.sagaId());
@@ -66,7 +66,7 @@ public class SagaT2AmqpListener {
             MDC.put("sagaId", compensation.sagaId() == null ? "" : compensation.sagaId());
 
             T2Response response = service.compensate(compensation, traceId);
-            rabbitTemplate.convertAndSend(responseExchange, responseRoutingKey, response, outgoing -> {
+            rabbitTemplate.convertAndSend(responseExchange, responseRoutingKey, toJson(response), outgoing -> {
                 outgoing.getMessageProperties().setHeader("traceparent", buildTraceParent(traceId));
                 outgoing.getMessageProperties().setHeader("x-trace-id", traceId);
                 outgoing.getMessageProperties().setHeader("x-saga-id", compensation.sagaId());
@@ -79,6 +79,16 @@ public class SagaT2AmqpListener {
         } finally {
             MDC.clear();
         }
+    }
+
+    /**
+     * The reply is sent as JSON bytes: T2Response is a record (not Serializable), so the default
+     * SimpleMessageConverter of convertAndSend cannot write it and the orchestrator never got the answer.
+     */
+    private Message toJson(T2Response response) throws Exception {
+        return org.springframework.amqp.core.MessageBuilder.withBody(objectMapper.writeValueAsBytes(response))
+                .setContentType("application/json")
+                .build();
     }
 
     private String extractTraceId(Message message) {

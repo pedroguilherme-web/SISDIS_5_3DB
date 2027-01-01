@@ -12,8 +12,16 @@ public record AircraftModelResponse(
         Double maxRange,
         Double cruisingSpeed,
         boolean hasImage,
-        Integer maximumSeatingCapacity
+        Integer maximumSeatingCapacity,
+        @Schema(description = "Minimum runway length required by the model, in metres (rule R2).")
+        Integer minimumRunwayLengthMeters
 ) {
+    /** Response without the runway length (models registered before rule R2). */
+    public AircraftModelResponse(String modelName, Manufacturer manufacturer, Double fuelCapacity, Double maxRange,
+                                 Double cruisingSpeed, boolean hasImage, Integer maximumSeatingCapacity) {
+        this(modelName, manufacturer, fuelCapacity, maxRange, cruisingSpeed, hasImage, maximumSeatingCapacity, null);
+    }
+
     public static AircraftModelResponse from(AircraftModel model) {
         return new AircraftModelResponse(
                 model.getModelName(),
@@ -22,7 +30,8 @@ public record AircraftModelResponse(
                 model.getMaxRange(),
                 model.getCruisingSpeed(),
                 model.getImage() != null,
-                model.getMaximumSeatingCapacity()
+                model.getMaximumSeatingCapacity(),
+                model.getMinimumRunwayLengthMeters()
         );
     }
 }

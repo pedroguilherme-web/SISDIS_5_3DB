@@ -1,6 +1,12 @@
 package aisafe.aircrafts.cqrs;
 
 import aisafe.aircrafts.cqrs.events.AircraftRegisteredEvent;
+import aisafe.aircrafts.cqrs.events.AircraftRemovedEvent;
+import aisafe.aircrafts.cqrs.events.AircraftUpdatedEvent;
+import aisafe.maintenance.cqrs.events.MaintenanceCanceledEvent;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageProperties;
 import aisafe.aircrafts.cqrs.events.AircraftStatusChangedEvent;
 import aisafe.aircrafts.cqrs.projections.AircraftProjectionListener;
 import aisafe.aircrafts.cqrs.projections.AircraftReadModel;
@@ -43,6 +49,9 @@ class AircraftProjectionListenerTest {
                         return new ArrayList<>(storage.values());
                     } else if ("count".equals(name)) {
                         return (long) storage.size();
+                    } else if ("delete".equals(name)) {
+                        storage.remove(((AircraftReadModel) args[0]).getRegistrationNumber());
+                        return null;
                     } else if ("toString".equals(name)) {
                         return "FakeAircraftReadModelRepository";
                     }
@@ -103,8 +112,9 @@ class AircraftProjectionListenerTest {
     @Test
     @DisplayName("Should decrement pending maintenance count on MaintenanceCompletedEvent")
     void shouldDecrementMaintenanceOnMaintenanceCompletedEvent() {
-        AircraftReadModel model = new AircraftReadModel("CS-MNT", "Boeing 737", "AVAILABLE", 50.0, 1);
+        AircraftReadModel model = new AircraftReadModel("CS-MNT", "Boeing 737", "AVAILABLE", 50.0, 0);
         storage.put("CS-MNT", model);
+        listener.onMaintenanceScheduled(new MaintenanceScheduledEvent("rec-1", "CS-MNT", "2026-11-20T10:00:00", "A-Check"));
 
         MaintenanceCompletedEvent event = new MaintenanceCompletedEvent("rec-1", "CS-MNT", "2026-11-20T15:00:00", BigDecimal.valueOf(1500.0), "Repaired engine");
 
@@ -129,5 +139,105 @@ class AircraftProjectionListenerTest {
 
         AircraftReadModel updated = storage.get("CS-FLT");
         assertEquals(1005.0, updated.getTotalOperationalHours());
+    }
+
+    @Test
+    @DisplayName("Same maintenance delivered twice counts once")
+    void duplicateMaintenanceScheduledCountsOnce() {
+        storage.put("CS-DUP", new AircraftReadModel("CS-DUP", "Boeing 737", "AVAILABLE", 0.0, 0));
+        MaintenanceScheduledEvent event = new MaintenanceScheduledEvent("rec-9", "CS-DUP", "2026-12-01T10:00:00", "A-Check");
+
+        listener.onMaintenanceScheduled(event);
+        listener.onMaintenanceScheduled(event);
+
+        assertEquals(1, storage.get("CS-DUP").getPendingMaintenanceCount());
+    }
+
+    @Test
+    @DisplayName("Canceled maintenance is no longer pending")
+    void canceledMaintenanceIsNoLongerPending() {
+        storage.put("CS-CAN", new AircraftReadModel("CS-CAN", "Boeing 737", "AVAILABLE", 0.0, 0));
+        listener.onMaintenanceScheduled(new MaintenanceScheduledEvent("rec-a", "CS-CAN", "2026-12-01T10:00:00", "A-Check"));
+        listener.onMaintenanceScheduled(new MaintenanceScheduledEvent("rec-b", "CS-CAN", "2026-12-02T10:00:00", "B-Check"));
+
+        listener.onMaintenanceCanceled(new MaintenanceCanceledEvent("rec-a", "CS-CAN", "Deleted"));
+
+        assertEquals(1, storage.get("CS-CAN").getPendingMaintenanceCount());
+        assertEquals("MAINTENANCE_DUE", storage.get("CS-CAN").getReadinessStatus());
+    }
+
+    @Test
+    @DisplayName("Same flight completed twice adds the hours once")
+    void duplicateFlightCompletedAddsHoursOnce() {
+        storage.put("CS-FL2", new AircraftReadModel("CS-FL2", "Airbus A320", "AVAILABLE", 100.0, 0));
+        FlightCompletedEvent event = new FlightCompletedEvent("FL-1", "CS-FL2", 2.5);
+
+        listener.onFlightCompleted(event);
+        listener.onFlightCompleted(event);
+
+        assertEquals(102.5, storage.get("CS-FL2").getTotalOperationalHours());
+    }
+
+    @Test
+    @DisplayName("Updated event overwrites model, seats and range")
+    void updatedEventOverwritesSnapshot() {
+        storage.put("CS-UPD", new AircraftReadModel("CS-UPD", "Boeing 737", "AVAILABLE", 150, 5000.0));
+
+        listener.onAircraftUpdated(new AircraftUpdatedEvent("CS-UPD", "Airbus A321", "INACTIVE", 200, 7000.0));
+
+        AircraftReadModel updated = storage.get("CS-UPD");
+        assertEquals("Airbus A321", updated.getModelName());
+        assertEquals(200, updated.getSeatCapacity());
+        assertEquals(7000.0, updated.getRange());
+        assertEquals("GROUNDED", updated.getReadinessStatus());
+    }
+
+    @Test
+    @DisplayName("Removed aircraft leaves the read model")
+    void removedAircraftLeavesReadModel() {
+        storage.put("CS-DEL", new AircraftReadModel("CS-DEL", "Boeing 737", "AVAILABLE", 150, 5000.0));
+
+        listener.onAircraftRemoved(new AircraftRemovedEvent("CS-DEL"));
+
+        assertFalse(storage.containsKey("CS-DEL"));
+    }
+
+    @Test
+    @DisplayName("flight.completed from Flight Operations (plain JSON, no type header) is projected")
+    void flightCompletedFromFlightOperationsIsProjected() {
+        storage.put("CS-FOP", new AircraftReadModel("CS-FOP", "Airbus A320", "AVAILABLE", 10.0, 0));
+        MessageProperties props = new MessageProperties();
+        props.setReceivedRoutingKey("flight.completed");
+        props.setHeader("sourceInstance", "flight-operations-1");
+        Message message = new Message(
+                "{\"flightId\":\"F-77\",\"aircraftRegistration\":\"cs-fop\",\"flightDurationHours\":1.5}".getBytes(), props);
+
+        listener.onMessage(message);
+
+        assertEquals(11.5, storage.get("CS-FOP").getTotalOperationalHours());
+    }
+
+    @Test
+    @DisplayName("A message sent by this same instance is skipped (already applied after the commit)")
+    void ownMessageIsSkipped() {
+        MessageProperties props = new MessageProperties();
+        props.setReceivedRoutingKey("aircraft.registered");
+        props.setHeader("sourceInstance", "aircraft-maintenance");
+        Message message = new Message(
+                "{\"registrationNumber\":\"CS-OWN\",\"modelName\":\"A320\",\"status\":\"AVAILABLE\"}".getBytes(), props);
+
+        listener.onMessage(message);
+
+        assertFalse(storage.containsKey("CS-OWN"));
+    }
+
+    @Test
+    @DisplayName("A malformed message is rejected so it goes to the dead letter queue")
+    void malformedMessageIsRejected() {
+        MessageProperties props = new MessageProperties();
+        props.setReceivedRoutingKey("maintenance.scheduled");
+        Message message = new Message("not json".getBytes(), props);
+
+        assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.onMessage(message));
     }
 }

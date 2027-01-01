@@ -13,6 +13,9 @@
 	<description>Autonomous component for aircraft fleet and maintenance management in AISafe</description>
 
 	<properties>
+		<resilience4j.version>2.2.0</resilience4j.version>
+		<grpc.version>1.66.0</grpc.version>
+		<protobuf.version>3.25.3</protobuf.version>
 		<java.version>21</java.version>
 		<maven.compiler.release>21</maven.compiler.release>
 	</properties>
@@ -48,11 +51,91 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-amqp</artifactId>
 		</dependency>
+		<!-- A3 (group of 4): internal interaction with gRPC (aircraft_catalog.proto) -->
+		<dependency>
+			<groupId>io.grpc</groupId>
+			<artifactId>grpc-netty</artifactId>
+			<version>${grpc.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>io.grpc</groupId>
+			<artifactId>grpc-protobuf</artifactId>
+			<version>${grpc.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>io.grpc</groupId>
+			<artifactId>grpc-stub</artifactId>
+			<version>${grpc.version}</version>
+		</dependency>
+		<!-- Guava of gRPC without its compile-time annotation jars (not needed at runtime) -->
+		<dependency>
+			<groupId>com.google.guava</groupId>
+			<artifactId>guava</artifactId>
+			<version>33.2.1-android</version>
+			<exclusions>
+				<exclusion><groupId>com.google.j2objc</groupId><artifactId>j2objc-annotations</artifactId></exclusion>
+				<exclusion><groupId>org.checkerframework</groupId><artifactId>checker-qual</artifactId></exclusion>
+				<exclusion><groupId>com.google.errorprone</groupId><artifactId>error_prone_annotations</artifactId></exclusion>
+				<exclusion><groupId>com.google.code.findbugs</groupId><artifactId>jsr305</artifactId></exclusion>
+				<exclusion><groupId>com.google.guava</groupId><artifactId>listenablefuture</artifactId></exclusion>
+			</exclusions>
+		</dependency>
+		<dependency>
+			<groupId>com.google.protobuf</groupId>
+			<artifactId>protobuf-java</artifactId>
+			<version>${protobuf.version}</version>
+		</dependency>
+		<!-- A3 WP4: OAuth2 resource server (tokens issued by Keycloak) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+		</dependency>
+		<!-- A3 WP3: Resilience4j (circuit breaker, retry, bulkhead) and its Prometheus metrics -->
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-circuitbreaker</artifactId>
+			<version>${resilience4j.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-retry</artifactId>
+			<version>${resilience4j.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-bulkhead</artifactId>
+			<version>${resilience4j.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-micrometer</artifactId>
+			<version>${resilience4j.version}</version>
+		</dependency>
+		<!-- A3 WP2: metrics for Prometheus, trace ids in logs and JSON logs -->
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-tracing-bridge-otel</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>net.logstash.logback</groupId>
+			<artifactId>logstash-logback-encoder</artifactId>
+			<version>8.0</version>
+		</dependency>
 
 		<!-- H2 In-Memory Database -->
 		<dependency>
 			<groupId>com.h2database</groupId>
 			<artifactId>h2</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<!-- Assignment 3: event store shared by the replicas (PostgreSQL on Kubernetes) -->
+		<dependency>
+			<groupId>org.postgresql</groupId>
+			<artifactId>postgresql</artifactId>
 			<scope>runtime</scope>
 		</dependency>
 		<dependency>
@@ -137,6 +220,20 @@
 			<artifactId>archunit-junit5</artifactId>
 			<version>1.4.0</version>
 			<scope>test</scope>
+		</dependency>
+			<!-- A3 WP5: consumer-driven contract (Pact) of the T3 reply messages -->
+		<dependency>
+			<groupId>au.com.dius.pact.provider</groupId>
+			<artifactId>junit5</artifactId>
+			<version>4.6.16</version>
+			<scope>test</scope>
+			<exclusions>
+				<!-- with evo-inflector on the classpath Spring HATEOAS pluralises the HAL relation names -->
+				<exclusion>
+					<groupId>org.atteo</groupId>
+					<artifactId>evo-inflector</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 	</dependencies>
 

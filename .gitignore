@@ -33,3 +33,14 @@ build/
 
 gha-creds-*.json
 SISDIS/
+
+### Assignment 3 shared H2 database files ###
+data/
+**/data/*.mv.db
+**/data/*.trace.db
+
+# A3 WP4: certificates and keys are never committed
+pki-out/
+*.p12
+*.key
+*.jks

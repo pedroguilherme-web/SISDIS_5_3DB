@@ -96,6 +96,14 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse("The resource was modified by another request. Please retry."));
     }
 
+    /** 503 Service Unavailable - a dependency is down and there is no safe fallback (A3 WP3) */
+    @ExceptionHandler(aisafe.shared.domain.DependencyUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleDependencyUnavailable(aisafe.shared.domain.DependencyUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(org.springframework.http.HttpHeaders.RETRY_AFTER, "30")
+                .body(new ErrorResponse(ex.getMessage()));
+    }
+
     /** 412 Precondition Failed - optimistic locking collision (If-Match mismatch) */
     @ExceptionHandler(ConcurrencyException.class)
     public ResponseEntity<ErrorResponse> handlePreconditionFailed(ConcurrencyException ex) {

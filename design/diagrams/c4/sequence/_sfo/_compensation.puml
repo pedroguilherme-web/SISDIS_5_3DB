@@ -1,0 +1,30 @@
+@startuml _compensation
+autonumber
+skinparam ResponseMessageBelowArrow true
+
+title SFO Saga - compensation path (T3 rejected: TURNAROUND_CONFLICT)
+
+participant "SfoSagaOrchestrator" as Orch
+database "postgres-flights" as FDB
+queue "aisafe.saga" as MQ
+participant "Airports & Routes" as AR
+participant "Aircraft & Maintenance" as AM
+
+Orch -> MQ : T3 command
+MQ -> AM : saga.t3.aircraft-maintenance.command
+AM -> AM : another reservation less than 35 min away
+AM -> MQ : T3 REJECTED (TURNAROUND_CONFLICT)
+MQ -> Orch : reply
+Orch -> FDB : saga COMPENSATING_T2
+Orch -> MQ : T2 compensation (after commit)
+MQ -> AR : saga.t2.airports-routes.compensate
+AR -> AR : release departure slot (idempotent by sagaId)
+AR -> MQ : T2 COMPENSATED
+MQ -> Orch : reply
+Orch -> FDB : compensate T1: flight operation REJECTED, saga REJECTED\n(failedStep T3, reasonCode TURNAROUND_CONFLICT)
+
+== T2 rejected (rule R2, RUNWAY_TOO_SHORT) ==
+AR -> MQ : T2 REJECTED (RUNWAY_TOO_SHORT)
+MQ -> Orch : reply
+Orch -> FDB : compensate T1: flight operation REJECTED, saga REJECTED
+@enduml

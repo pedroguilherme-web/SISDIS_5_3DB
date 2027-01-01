@@ -1,0 +1,65 @@
+# PostgreSQL of the flights service (database per service; shared by its replicas).
+# Credentials come from the Secret postgres-flights-credentials (scripts/k8s/create-secrets.sh).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres-flights
+  namespace: aisafe
+spec:
+  serviceName: postgres-flights
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres-flights
+  template:
+    metadata:
+      labels:
+        app: postgres-flights
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: flights
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef: {name: postgres-flights-credentials, key: username}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: postgres-flights-credentials, key: password}
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d flights"]
+            periodSeconds: 5
+          resources:
+            requests: {cpu: "100m", memory: "256Mi"}
+            limits: {cpu: "500m", memory: "512Mi"}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-flights
+  namespace: aisafe
+spec:
+  selector:
+    app: postgres-flights
+  ports:
+    - name: postgres
+      port: 5432
